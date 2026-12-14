@@ -1,0 +1,2433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#03050c">
+<meta name="description" content="AETHERIS · 万象星海 —— 一场由 65,536 枚 GPU 光粒、实时着色与生成式声场构成的沉浸式生成艺术体验。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%2303050c'/%3E%3Ccircle cx='24' cy='24' r='5' fill='%237ee8ff'/%3E%3Cellipse cx='24' cy='24' rx='18' ry='7.5' transform='rotate(-28 24 24)' fill='none' stroke='%237ee8ff' stroke-width='2'/%3E%3Cellipse cx='24' cy='24' rx='18' ry='7.5' transform='rotate(38 24 24)' fill='none' stroke='%23efd195' stroke-opacity='.8' stroke-width='1.6'/%3E%3Ccircle cx='39' cy='15' r='2' fill='%23efd195'/%3E%3C/svg%3E">
+<title>AETHERIS · 万象星海 — Flash 1214</title>
+<style>
+  :root{
+    --ink:#03050c;
+    --ink-2:#070d1f;
+    --ivory:#f6f1e4;
+    --gold:#efd195;
+    --accent:#7ee8ff;
+    --accent-rgb:126,232,255;
+    --accent-2:#ffd08a;
+    --muted:rgba(238,242,255,.56);
+    --muted-2:rgba(238,242,255,.34);
+    --line:rgba(255,255,255,.13);
+    --glass:rgba(8,13,30,.42);
+    --ease:cubic-bezier(.22,.68,.16,1);
+    --font-display:"Bodoni MT","Didot","Palatino Linotype","Book Antiqua",Georgia,serif;
+    --font-serif:"Palatino Linotype","Book Antiqua",Georgia,"Times New Roman",serif;
+    --font-cn:"STZhongsong","华文中宋","Songti SC","SimSun",serif;
+    --font-ui:"Bahnschrift","Segoe UI","Microsoft YaHei UI","微软雅黑",sans-serif;
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;width:100%;overflow:hidden;background:var(--ink);color:var(--ivory)}
+  body{
+    font-family:var(--font-ui);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+    cursor:none;
+    user-select:none;
+    -webkit-user-select:none;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;outline:none}
+  button:focus-visible{outline:1px solid var(--gold);outline-offset:4px}
+  ::selection{background:rgba(var(--accent-rgb),.28)}
+
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;background:#02040a}
+  #fx{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:2;pointer-events:none}
+
+  /* ---------- custom cursor ---------- */
+  .cursor{
+    position:fixed;left:0;top:0;width:0;height:0;z-index:999;pointer-events:none;
+    transform:translate3d(-100px,-100px,0);will-change:transform;
+    transition:opacity .35s ease;
+  }
+  .cursor-ring{
+    position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;
+    border:1px solid rgba(var(--accent-rgb),.72);
+    box-shadow:0 0 20px rgba(var(--accent-rgb),.34), inset 0 0 12px rgba(var(--accent-rgb),.10);
+    transition:width .28s var(--ease),height .28s var(--ease),margin .28s var(--ease),border-color .28s ease,background .28s ease,box-shadow .28s ease;
+  }
+  .cursor-ring::before{
+    content:"";position:absolute;inset:-7px;border-radius:50%;
+    border:1px solid rgba(var(--accent-rgb),.16);
+  }
+  .cursor-dot{
+    position:absolute;left:0;top:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;
+    background:var(--gold);box-shadow:0 0 10px rgba(239,209,149,.9);
+  }
+  .cursor.is-hover .cursor-ring{
+    width:54px;height:54px;margin:-27px 0 0 -27px;border-color:rgba(239,209,149,.85);
+    background:rgba(239,209,149,.07);box-shadow:0 0 30px rgba(239,209,149,.28);
+  }
+  .cursor.is-down .cursor-ring{width:24px;height:24px;margin:-12px 0 0 -12px}
+  @media (pointer:coarse){
+    body{cursor:auto}
+    .cursor{display:none}
+  }
+
+  /* ---------- shared UI layer ---------- */
+  .ui-layer{transition:opacity .7s var(--ease),transform .7s var(--ease),filter .7s ease}
+  body.ui-hidden .ui-layer{opacity:0 !important;pointer-events:none !important;filter:blur(4px)}
+  body.ui-hidden .topbar{transform:translateY(-16px)}
+  body.ui-hidden .dock-wrap{transform:translateY(20px)}
+  body.ui-hidden .hero{transform:translateY(-46%) translateX(-16px)}
+  body.intro-open .ui-layer{opacity:0;pointer-events:none}
+
+  /* soft cinematic scrim that keeps editorial text legible over bright particle fields */
+  .scrim{
+    position:fixed;inset:0;z-index:6;pointer-events:none;
+    background:
+      linear-gradient(90deg,rgba(2,4,11,.84) 0%,rgba(2,4,11,.66) 15%,rgba(2,4,11,.34) 30%,rgba(2,4,11,.10) 42%,transparent 53%),
+      linear-gradient(0deg,rgba(2,4,11,.82) 0%,rgba(2,4,11,.46) 8%,transparent 17%),
+      linear-gradient(180deg,rgba(2,4,11,.44) 0%,transparent 11%);
+  }
+
+  /* ---------- topbar ---------- */
+  .topbar{
+    position:fixed;left:0;right:0;top:0;z-index:30;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:clamp(18px,2.3vw,32px) clamp(20px,3vw,44px);
+    pointer-events:none;
+  }
+  .topbar > *{pointer-events:auto}
+  .brand{display:flex;align-items:center;gap:13px;text-decoration:none;color:var(--ivory)}
+  .brand-mark{
+    width:38px;height:38px;flex:0 0 38px;color:var(--accent);
+    filter:drop-shadow(0 0 12px rgba(var(--accent-rgb),.45));
+    transition:color .8s ease,transform .8s var(--ease);
+  }
+  .brand:hover .brand-mark{transform:rotate(24deg) scale(1.05)}
+  .brand-text{display:flex;flex-direction:column;gap:4px}
+  .brand-name{
+    font-family:var(--font-display);font-size:17px;letter-spacing:.34em;font-weight:600;
+    line-height:1;color:var(--ivory);text-shadow:0 0 22px rgba(255,255,255,.18);
+  }
+  .brand-sub{
+    font-size:9px;letter-spacing:.26em;color:rgba(238,242,255,.62);text-transform:uppercase;font-weight:400;
+  }
+  .top-actions{display:flex;align-items:center;gap:9px}
+  .icon-btn{
+    position:relative;width:42px;height:42px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    color:rgba(246,241,228,.78);background:var(--glass);
+    border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    cursor:none;transition:all .35s var(--ease);
+  }
+  .icon-btn svg{width:17px;height:17px;flex:0 0 auto;stroke:currentColor;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+  .icon-btn:hover{
+    color:var(--ivory);border-color:rgba(var(--accent-rgb),.55);
+    background:rgba(var(--accent-rgb),.10);transform:translateY(-2px);
+    box-shadow:0 8px 30px rgba(var(--accent-rgb),.16);
+  }
+  .icon-btn:active{transform:translateY(0) scale(.96)}
+  .icon-btn.is-on{
+    color:#0b1220;background:linear-gradient(135deg,var(--gold),#fff0c8);border-color:transparent;
+    box-shadow:0 6px 26px rgba(239,209,149,.30);
+  }
+  .icon-btn.pill{width:auto;padding:0 16px 0 13px;border-radius:999px}
+  .icon-btn.pill .pill-label{font-size:10.5px;letter-spacing:.16em;font-weight:600;white-space:nowrap}
+  .icon-btn::after{
+    content:attr(data-tip);position:absolute;top:calc(100% + 10px);left:50%;transform:translate(-50%,-4px);
+    padding:5px 9px;border-radius:7px;font-size:10px;letter-spacing:.08em;white-space:nowrap;
+    color:var(--ivory);background:rgba(4,8,20,.88);border:1px solid var(--line);
+    opacity:0;pointer-events:none;transition:all .25s ease;backdrop-filter:blur(10px);
+  }
+  .icon-btn:hover::after{opacity:1;transform:translate(-50%,0)}
+  .icon-btn[aria-pressed="true"]::after{content:attr(data-tip-on)}
+  .icon-btn[aria-pressed="false"]::after{content:attr(data-tip)}
+
+  /* ---------- hero text ---------- */
+  .hero{
+    position:fixed;left:clamp(26px,6vw,98px);top:50%;z-index:12;
+    width:min(46vw,620px);transform:translateY(-46%);
+    pointer-events:none;
+  }
+  .hero-inner{transition:opacity .35s ease,transform .55s var(--ease),filter .45s ease}
+  .hero.is-switching .hero-inner{opacity:0;transform:translateY(14px);filter:blur(8px)}
+  .hero-eyebrow{
+    display:flex;align-items:center;gap:10px;margin-bottom:clamp(18px,2.6vh,28px);
+    font-size:10px;letter-spacing:.26em;color:rgba(246,241,228,.80);text-transform:uppercase;
+    text-shadow:0 1px 12px rgba(0,0,0,.85);
+  }
+  .hero-eyebrow .rule{width:34px;height:1px;background:linear-gradient(90deg,var(--accent),transparent);box-shadow:0 0 10px rgba(var(--accent-rgb),.5)}
+  .hero-eyebrow .idx{color:var(--gold);font-family:var(--font-serif);font-size:12px;letter-spacing:.1em}
+  .hero-eyebrow .slash{opacity:.35}
+  .hero-eyebrow .kicker{color:var(--accent);text-shadow:0 0 18px rgba(var(--accent-rgb),.42), 0 1px 10px rgba(0,0,0,.8)}
+  .hero-title{display:flex;align-items:flex-start;gap:clamp(14px,1.8vw,26px);margin-left:-4px}
+  .hero-en{
+    font-family:var(--font-display);font-weight:500;font-style:normal;
+    font-size:clamp(58px,8.6vw,138px);line-height:.86;letter-spacing:.02em;
+    color:transparent;background:linear-gradient(135deg,#fffdf7 8%,#e9eeff 42%,rgba(var(--accent-rgb),.95) 105%);
+    -webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 34px rgba(var(--accent-rgb),.18));
+    white-space:nowrap;
+  }
+  .hero-cn{
+    writing-mode:vertical-rl;text-orientation:upright;
+    font-family:var(--font-cn);font-size:clamp(17px,1.7vw,25px);letter-spacing:.32em;font-weight:600;
+    color:var(--gold);padding-top:10px;text-shadow:0 0 22px rgba(239,209,149,.36);
+  }
+  .hero-cn::before{
+    content:"";display:block;width:1px;height:clamp(24px,3.4vw,44px);margin:0 auto 14px;
+    background:linear-gradient(180deg,transparent,var(--gold));
+  }
+  .hero-rule{width:min(320px,86%);height:1px;margin:clamp(20px,3vh,30px) 0 clamp(14px,2vh,20px);
+    background:linear-gradient(90deg,var(--gold),rgba(239,209,149,.12) 68%,transparent);position:relative}
+  .hero-rule::before{content:"";position:absolute;left:0;top:-2px;width:5px;height:5px;transform:rotate(45deg);background:var(--gold);box-shadow:0 0 12px rgba(239,209,149,.8)}
+  .hero-desc{
+    font-family:var(--font-cn);font-size:clamp(14.5px,1.25vw,18px);line-height:1.95;letter-spacing:.08em;
+    color:rgba(250,246,238,.95);max-width:390px;
+    text-shadow:0 2px 16px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.55);
+  }
+  .hero-en-desc{
+    margin-top:9px;font-family:var(--font-serif);font-style:italic;font-size:clamp(11px,1vw,13px);
+    letter-spacing:.045em;color:rgba(236,241,255,.80);max-width:390px;
+    text-shadow:0 1px 14px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.7);
+  }
+  .hero-meta{
+    display:flex;gap:22px;margin-top:clamp(18px,2.8vh,28px);font-size:9px;letter-spacing:.2em;
+    color:rgba(236,241,255,.62);text-transform:uppercase;text-shadow:0 1px 12px rgba(0,0,0,.95);
+  }
+  .hero-meta b{font-weight:500;color:rgba(var(--accent-rgb),.95);text-shadow:0 0 14px rgba(var(--accent-rgb),.4)}
+
+  /* ---------- HUD ---------- */
+  .hud{
+    position:fixed;right:clamp(20px,3vw,44px);top:50%;z-index:14;width:214px;
+    transform:translateY(-50%);padding:17px 17px 13px;border-radius:18px;
+    background:linear-gradient(160deg,rgba(10,16,36,.56),rgba(4,8,20,.34));
+    border:1px solid var(--line);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    box-shadow:0 20px 60px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.06);
+    pointer-events:none;
+  }
+  .hud-head{display:flex;align-items:center;justify-content:space-between;padding-bottom:12px;margin-bottom:11px;border-bottom:1px solid rgba(255,255,255,.08);font-size:9px;letter-spacing:.22em;color:rgba(246,241,228,.7)}
+  .live-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);animation:livePulse 2.2s ease-in-out infinite}
+  @keyframes livePulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+  .hud-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;font-size:9px;letter-spacing:.16em}
+  .hud-label{color:var(--muted)}
+  .hud-value{font-family:var(--font-serif);font-size:12px;letter-spacing:.06em;color:rgba(247,243,233,.92)}
+  .hud-value.accent{color:var(--accent)}
+  .energy{flex:1;max-width:100px;height:3px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;margin-left:14px}
+  .energy i{display:block;height:100%;width:40%;border-radius:3px;background:linear-gradient(90deg,var(--accent),var(--gold));box-shadow:0 0 12px rgba(var(--accent-rgb),.6);transition:width .2s linear}
+  .eq{display:flex;align-items:flex-end;justify-content:space-between;height:34px;margin:13px 0 12px;padding:0 1px}
+  .eq span{width:3px;height:100%;border-radius:2px;background:linear-gradient(180deg,var(--gold),var(--accent) 60%,rgba(var(--accent-rgb),.25));transform-origin:bottom;transform:scaleY(.15);opacity:.82;transition:transform .12s linear}
+  .hud-foot{font-size:7.5px;letter-spacing:.15em;color:var(--muted-2);white-space:nowrap;text-align:center;padding-top:2px}
+
+  /* ---------- dock / hint ---------- */
+  .dock-wrap{
+    position:fixed;left:0;right:0;bottom:0;z-index:25;display:flex;flex-direction:column;align-items:center;gap:13px;
+    padding:0 16px clamp(18px,2.8vh,32px);pointer-events:none;
+  }
+  .hint{
+    font-size:10px;letter-spacing:.18em;color:rgba(242,246,255,.76);text-align:center;
+    transition:opacity 1s ease;text-shadow:0 1px 12px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.75);
+  }
+  .hint b{color:rgba(245,222,168,.96);font-weight:500}
+  .dock{
+    pointer-events:auto;display:flex;align-items:center;gap:4px;padding:6px;
+    border-radius:999px;background:linear-gradient(160deg,rgba(12,18,40,.74),rgba(4,8,20,.60));
+    border:1px solid var(--line);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+    box-shadow:0 18px 50px rgba(0,0,0,.42), inset 0 1px 0 rgba(255,255,255,.07);
+  }
+  .dock-btn{
+    position:relative;display:flex;align-items:center;gap:8px;padding:9px 15px 9px 12px;border-radius:999px;
+    color:rgba(246,241,228,.66);cursor:none;transition:all .38s var(--ease);
+  }
+  .dock-btn svg{width:18px;height:18px;flex:0 0 18px;stroke:currentColor;fill:none;stroke-width:1.35;stroke-linecap:round;stroke-linejoin:round;transition:all .38s var(--ease)}
+  .dock-btn .dock-label{font-size:11px;letter-spacing:.16em;font-weight:500;white-space:nowrap}
+  .dock-btn .dock-num{font-family:var(--font-serif);font-size:9px;letter-spacing:.06em;opacity:.5}
+  .dock-btn:hover{color:var(--ivory);background:rgba(255,255,255,.06)}
+  .dock-btn:hover svg{transform:translateY(-1px) scale(1.06)}
+  .dock-btn.is-active{
+    color:var(--ivory);background:linear-gradient(140deg,rgba(var(--accent-rgb),.16),rgba(255,255,255,.05));
+    box-shadow:inset 0 0 0 1px rgba(var(--accent-rgb),.42), 0 0 26px rgba(var(--accent-rgb),.12);
+  }
+  .dock-btn.is-active svg{color:var(--accent);filter:drop-shadow(0 0 8px rgba(var(--accent-rgb),.6))}
+  .dock-btn.is-active .dock-num{color:var(--gold);opacity:.95}
+  .dock-btn.is-active::after{
+    content:"";position:absolute;left:50%;bottom:-1px;width:14px;height:2px;border-radius:2px;transform:translateX(-50%);
+    background:var(--gold);box-shadow:0 0 10px rgba(239,209,149,.8);
+  }
+  .dock-sep{width:1px;height:20px;background:rgba(255,255,255,.10);margin:0 3px}
+
+  /* ---------- toast ---------- */
+  .toast{
+    position:fixed;left:50%;bottom:clamp(142px,19vh,182px);z-index:60;transform:translate(-50%,10px);
+    padding:9px 16px;border-radius:999px;font-size:11px;letter-spacing:.12em;color:var(--ivory);
+    background:rgba(6,10,24,.76);border:1px solid var(--line);backdrop-filter:blur(18px);
+    opacity:0;pointer-events:none;transition:all .45s var(--ease);white-space:nowrap;
+    box-shadow:0 12px 40px rgba(0,0,0,.35);
+  }
+  .toast.is-show{opacity:1;transform:translate(-50%,0)}
+  .toast b{color:var(--gold);font-weight:500}
+
+  /* ---------- intro overlay ---------- */
+  .intro{
+    position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;
+    background:
+      radial-gradient(ellipse at 50% 44%,rgba(9,15,42,.30) 0%,rgba(3,5,13,.72) 48%,rgba(2,3,9,.94) 100%);
+    backdrop-filter:blur(10px) saturate(1.12);-webkit-backdrop-filter:blur(10px) saturate(1.12);
+    transition:opacity 1.25s var(--ease),visibility 1.25s,backdrop-filter 1.25s;
+  }
+  .intro::before{
+    content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;
+    background:radial-gradient(circle at 50% 50%,transparent 0 36%,rgba(var(--accent-rgb),.04) 36.3% 36.6%,transparent 37% 100%),
+               radial-gradient(circle at 50% 50%,transparent 0 52%,rgba(239,209,149,.035) 52.2% 52.4%,transparent 53% 100%);
+  }
+  .intro.is-leaving{opacity:0;visibility:hidden;pointer-events:none;backdrop-filter:blur(0);-webkit-backdrop-filter:blur(0)}
+  .intro::after{
+    content:"";position:absolute;left:50%;top:50%;width:min(70vw,760px);height:min(70vw,760px);transform:translate(-50%,-50%);
+    border-radius:50%;border:1px solid rgba(255,255,255,.055);pointer-events:none;
+    box-shadow:0 0 0 1px rgba(var(--accent-rgb),.03), 0 0 160px rgba(var(--accent-rgb),.07);
+  }
+  .intro-content{position:relative;z-index:2;text-align:center;padding:24px;max-width:900px;animation:introRise 1.6s var(--ease) both}
+  @keyframes introRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+  .intro-kicker{
+    display:inline-flex;align-items:center;gap:14px;font-size:9px;letter-spacing:.42em;color:var(--gold);text-transform:uppercase;margin-bottom:22px;
+  }
+  .intro-kicker::before,.intro-kicker::after{content:"";width:32px;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
+  .intro-kicker::after{transform:scaleX(-1)}
+  .intro-title{
+    font-family:var(--font-display);font-weight:500;font-size:clamp(64px,12vw,156px);line-height:.82;
+    letter-spacing:.055em;margin-left:.055em;
+    color:transparent;background:linear-gradient(135deg,#fffdf7 6%,#edf1ff 48%,#bfe9ff 88%);
+    -webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 55px rgba(var(--accent-rgb),.22));
+  }
+  .intro-title .thin{font-weight:400;letter-spacing:.08em}
+  .intro-title .ital{font-style:italic;font-weight:400;color:transparent;background:linear-gradient(135deg,#fff6df,var(--gold) 65%,#c79b4f);-webkit-background-clip:text;background-clip:text;margin-left:.02em}
+  .intro-cn{
+    margin-top:12px;font-family:var(--font-cn);font-size:clamp(16px,2vw,22px);letter-spacing:.72em;padding-left:.72em;
+    color:var(--gold);text-shadow:0 0 26px rgba(239,209,149,.32);
+  }
+  .intro-sub{margin-top:22px;font-size:12px;letter-spacing:.16em;color:rgba(238,242,255,.64);line-height:1.9}
+  .enter-btn{
+    position:relative;display:inline-flex;align-items:center;gap:14px;margin-top:38px;padding:14px 26px 14px 30px;border-radius:999px;
+    font-size:11px;letter-spacing:.28em;color:#0a1120;font-weight:600;cursor:none;
+    background:linear-gradient(135deg,#f6e3b7,var(--gold) 48%,#d9b36c);
+    box-shadow:0 12px 40px rgba(239,209,149,.24), inset 0 1px 0 rgba(255,255,255,.6);
+    transition:transform .35s var(--ease),box-shadow .35s var(--ease),filter .35s ease;
+    overflow:hidden;
+  }
+  .enter-btn::before{
+    content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 20%,rgba(255,255,255,.55) 50%,transparent 80%);
+    transform:translateX(-130%);transition:transform .9s var(--ease);
+  }
+  .enter-btn:hover{transform:translateY(-3px);box-shadow:0 18px 50px rgba(239,209,149,.36), inset 0 1px 0 rgba(255,255,255,.6);filter:brightness(1.04)}
+  .enter-btn:hover::before{transform:translateX(130%)}
+  .enter-btn:active{transform:translateY(0) scale(.98)}
+  .enter-btn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;transition:transform .35s var(--ease)}
+  .enter-btn:hover svg{transform:translateX(4px)}
+  .intro-tip{margin-top:18px;font-size:9.5px;letter-spacing:.18em;color:rgba(238,242,255,.38)}
+  .intro-foot{position:absolute;left:0;right:0;bottom:clamp(20px,3vh,34px);text-align:center;font-size:8.5px;letter-spacing:.24em;color:rgba(238,242,255,.28);z-index:2}
+
+  .fallback{
+    position:fixed;inset:0;z-index:200;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;
+    background:radial-gradient(circle at 50% 40%,#0b1734,#02040a 70%);color:var(--ivory);
+  }
+  .fallback.is-show{display:flex}
+  .fallback h2{font-family:var(--font-display);font-size:32px;font-weight:500;letter-spacing:.08em;margin-bottom:14px}
+  .fallback p{font-size:13px;color:var(--muted);line-height:1.9;max-width:480px}
+
+  /* ---------- compact layouts ---------- */
+  @media (max-width:1180px){
+    .hud{display:none}
+    .hero{left:clamp(24px,5vw,64px);width:min(58vw,580px)}
+  }
+  @media (max-width:820px){
+    .brand-sub{display:none}
+    .icon-btn.pill .pill-label{display:none}
+    .icon-btn.pill{width:42px;padding:0;justify-content:center}
+    .top-actions{gap:7px}
+    .hero{left:22px;top:24%;width:calc(100vw - 44px);max-width:none;transform:none}
+    .hero-en{font-size:clamp(44px,12vw,72px)}
+    .hero-cn{font-size:16px}
+    .hero-desc{font-size:14px;max-width:80vw}
+    .hero-en-desc{font-size:11px;max-width:80vw}
+    .hero-meta{display:none}
+    .hint{font-size:9px;letter-spacing:.1em;max-width:92vw;white-space:normal;line-height:1.8}
+    .dock{max-width:calc(100vw - 24px);padding:5px}
+    .dock-btn{padding:9px 12px;gap:6px}
+    .dock-btn .dock-num{display:none}
+    .dock-btn .dock-label{font-size:10.5px;letter-spacing:.1em}
+    .dock-sep{display:none}
+    .scrim{
+      background:
+        linear-gradient(180deg,rgba(2,4,11,.80) 0%,rgba(2,4,11,.52) 22%,rgba(2,4,11,.16) 40%,transparent 54%),
+        linear-gradient(0deg,rgba(2,4,11,.74) 0%,rgba(2,4,11,.32) 9%,transparent 17%);
+    }
+    .intro-kicker{font-size:8px;letter-spacing:.26em}
+    .intro-sub{font-size:11px;letter-spacing:.08em;padding:0 10px}
+    .intro-foot{font-size:7.5px;letter-spacing:.12em;padding:0 12px}
+    body.ui-hidden .hero{transform:translateY(-14px) translateX(-8px)}
+  }
+  @media (max-width:560px){
+    .topbar{padding:14px 14px}
+    .brand{gap:8px}
+    .brand-mark{width:30px;height:30px;flex-basis:30px}
+    .brand-name{font-size:13.5px;letter-spacing:.22em}
+    .top-actions{gap:6px}
+    .icon-btn{width:34px;height:34px}
+    .icon-btn svg{width:15px;height:15px}
+    .icon-btn.pill{width:34px}
+    .icon-btn::after{display:none}
+    .hero{left:18px;top:20%;width:calc(100vw - 36px)}
+    .hero-eyebrow{margin-bottom:12px;font-size:9px;letter-spacing:.2em;gap:8px}
+    .hero-en{font-size:clamp(42px,13vw,64px)}
+    .hero-cn{font-size:15px;padding-top:4px}
+    .hero-cn::before{height:22px;margin-bottom:10px}
+    .hero-rule{margin:14px 0 11px}
+    .hero-desc{font-size:13.5px;line-height:1.8;max-width:86vw}
+    .hero-en-desc{font-size:10.5px;margin-top:6px;max-width:86vw}
+    .hint{display:none}
+    .toast{bottom:98px;font-size:10.5px;padding:8px 14px;max-width:92vw;white-space:normal;text-align:center;line-height:1.5;letter-spacing:.08em}
+    .dock-wrap{padding:0 12px 14px;gap:8px}
+    .dock{width:calc(100vw - 24px);max-width:440px;display:grid;grid-template-columns:repeat(5,1fr);gap:2px;padding:4px;border-radius:24px;overflow:visible}
+    .dock-btn{flex-direction:column;gap:4px;padding:8px 2px;border-radius:18px;justify-content:center;align-items:center}
+    .dock-btn svg{width:18px;height:18px;flex-basis:18px}
+    .dock-btn .dock-label{font-size:10px;letter-spacing:.08em}
+    .dock-btn.is-active::after{bottom:2px;width:12px}
+    .scrim{
+      background:
+        linear-gradient(180deg,rgba(2,4,11,.88) 0%,rgba(2,4,11,.62) 19%,rgba(2,4,11,.22) 36%,transparent 50%),
+        linear-gradient(0deg,rgba(2,4,11,.82) 0%,rgba(2,4,11,.36) 10%,transparent 18%);
+    }
+    .intro-content{padding:18px}
+    .intro-title{font-size:clamp(44px,15.2vw,88px)}
+    .intro-kicker{font-size:7.5px;letter-spacing:.2em;margin-bottom:18px}
+    .intro-kicker::before,.intro-kicker::after{width:20px}
+    .intro-cn{letter-spacing:.56em;padding-left:.56em}
+    .intro-sub{padding:0 12px;font-size:10.5px;line-height:1.85}
+    .enter-btn{margin-top:28px;padding:13px 24px 13px 27px}
+    .intro-tip{font-size:9px;letter-spacing:.08em;line-height:1.7;padding:0 12px}
+    .intro-foot{display:none}
+    .intro::after{width:104vw;height:104vw}
+  }
+  @media (max-width:370px){
+    .topbar{padding:12px 10px}
+    .brand{gap:7px}
+    .brand-name{font-size:12.5px;letter-spacing:.15em}
+    .top-actions{gap:4px}
+    .icon-btn,.icon-btn.pill{width:31px;height:31px}
+    .icon-btn svg{width:14px;height:14px}
+    .hero{top:19%}
+  }
+  @media (max-height:620px) and (min-width:821px){
+    .hero{top:48%;transform:translateY(-50%)}
+    .hero-title .hero-en{font-size:clamp(46px,7vw,86px)}
+    .hero-desc{font-size:13px;line-height:1.8}
+    .hero-meta{display:none}
+    .hud{top:48%;transform:translateY(-50%);width:196px;padding:13px 14px 11px}
+    .dock-wrap{gap:8px;padding-bottom:14px}
+    .hint{display:none}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .live-dot{animation:none}
+    .intro-content{animation:none}
+  }
+</style>
+</head>
+<body class="intro-open">
+<div id="app">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="scrim ui-layer" aria-hidden="true"></div>
+
+  <header class="topbar ui-layer">
+    <a class="brand" href="#" aria-label="AETHERIS 万象星海">
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="5.2" fill="currentColor" fill-opacity=".9"/>
+        <ellipse cx="24" cy="24" rx="20" ry="8.2" transform="rotate(-28 24 24)" fill="none" stroke="currentColor" stroke-width="1.25"/>
+        <ellipse cx="24" cy="24" rx="20" ry="8.2" transform="rotate(38 24 24)" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.05"/>
+        <circle cx="40.8" cy="15" r="1.8" fill="#efd195"/>
+        <circle cx="7.8" cy="33.2" r="1.2" fill="currentColor" fill-opacity=".7"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-name">AETHERIS</span>
+        <span class="brand-sub">万象星海 · FLASH 1214</span>
+      </div>
+    </a>
+    <nav class="top-actions" aria-label="控制">
+      <button id="btn-tour" class="icon-btn pill" type="button" aria-pressed="false" data-tip="开启自动巡演" data-tip-on="停止自动巡演" aria-label="自动巡演">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/><path d="M10.5 9.2l4.3 2.8-4.3 2.8z" fill="currentColor" stroke="none"/></svg>
+        <span class="pill-label">自动巡演</span>
+      </button>
+      <button id="btn-sound" class="icon-btn" type="button" aria-pressed="false" data-tip="开启声场" data-tip-on="静音" aria-label="声音">
+        <svg id="ico-sound" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.2L12 5.8v12.4L7.2 14.5H4z"/><path class="wave1" d="M15.3 9.1a4.2 4.2 0 0 1 0 5.8"/><path class="wave2" d="M17.9 6.7a7.6 7.6 0 0 1 0 10.6"/><path class="mute-line" d="M16 9.5l5 5M21 9.5l-5 5" style="display:none"/></svg>
+      </button>
+      <button id="btn-save" class="icon-btn" type="button" data-tip="保存星图" aria-label="保存星图">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5h3l1.4-2.2h7.2L17 8.5h3v10.2H4z"/><circle cx="12" cy="13.3" r="3.1"/></svg>
+      </button>
+      <button id="btn-full" class="icon-btn" type="button" data-tip="全屏" aria-label="全屏">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></svg>
+      </button>
+      <button id="btn-hide" class="icon-btn" type="button" data-tip="隐藏界面 (H)" aria-label="隐藏界面">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12s3.4-5.6 9.2-5.6S21.2 12 21.2 12s-3.4 5.6-9.2 5.6S2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.7"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <section class="hero ui-layer" id="hero" aria-live="polite">
+    <div class="hero-inner">
+      <div class="hero-eyebrow">
+        <span class="rule"></span>
+        <span class="idx" id="hero-idx">01</span><span class="slash">/</span><span>05</span>
+        <span class="kicker" id="hero-kicker">ORIGIN · 起源</span>
+      </div>
+      <div class="hero-title">
+        <h1 class="hero-en" id="hero-en">NEBULA</h1>
+        <div class="hero-cn" id="hero-cn">星云</div>
+      </div>
+      <div class="hero-rule"></div>
+      <p class="hero-desc" id="hero-desc">在引力与光之间，亿万尘埃学会了舞蹈。</p>
+      <p class="hero-en-desc" id="hero-en-desc">Where gravity meets light, dust learns to dance.</p>
+      <div class="hero-meta">
+        <span><b>FORM</b> <span id="meta-form">GALACTIC SPIRAL</span></span>
+        <span><b>SCALE</b> <span id="meta-scale">3-ARM / 65K</span></span>
+        <span><b>SEED</b> <span>1214</span></span>
+      </div>
+    </div>
+  </section>
+
+  <aside class="hud ui-layer" aria-hidden="true">
+    <div class="hud-head"><span>LIVE FIELD</span><span class="live-dot"></span></div>
+    <div class="hud-row"><span class="hud-label">PARTICLES</span><span class="hud-value" id="stat-particles">65,536</span></div>
+    <div class="hud-row"><span class="hud-label">RENDER</span><span class="hud-value accent" id="stat-fps">60 FPS</span></div>
+    <div class="hud-row"><span class="hud-label">MORPH</span><span class="hud-value" id="stat-morph">STABLE</span></div>
+    <div class="hud-row"><span class="hud-label">ENERGY</span><div class="energy"><i id="energy-fill"></i></div></div>
+    <div class="eq" id="eq" aria-hidden="true"></div>
+    <div class="hud-foot">WEBGL2 · HDR BLOOM · AUDIO REACTIVE</div>
+  </aside>
+
+  <div class="dock-wrap ui-layer">
+    <div class="hint" id="hint">拖动旋转 · 滚轮缩放 · 点击引爆 · <b>1—5</b> 切换形态 · <b>H</b> 隐藏界面</div>
+    <nav class="dock" id="dock" aria-label="形态切换">
+      <button class="dock-btn is-active" type="button" data-form="0" aria-label="星云">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c3.8-1.1 7.6-3.7 7.3-6.3-.3-2.7-4.8-2.4-7.3-.1C9.5 7.8 5 7.5 4.7 10.2 4.4 12.8 8.2 15.4 12 12z"/><path d="M12 12c-3.8 1.1-6.6 4.6-5.5 7 1.1 2.4 5.2.8 6.8-2.2 1.6-3 5.5-4.6 4.4-7-1.1-2.4-5.2-.8-5.7 2.2z"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>
+        <span class="dock-label">星云</span><span class="dock-num">01</span>
+      </button>
+      <button class="dock-btn" type="button" data-form="1" aria-label="花语">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-1.6-2.8-.4-6.9 2.3-8.4 1.4 2.9.5 6.5-2.3 8.4z"/><path d="M12 12c2.8-1.6 6.9-.4 8.4 2.3-2.9 1.4-6.5.5-8.4-2.3z"/><path d="M12 12c1.6 2.8.4 6.9-2.3 8.4-1.4-2.9-.5-6.5 2.3-8.4z"/><path d="M12 12c-2.8 1.6-6.9.4-8.4-2.3 2.9-1.4 6.5-.5 8.4 2.3z"/><circle cx="12" cy="12" r="1.7"/></svg>
+        <span class="dock-label">花语</span><span class="dock-num">02</span>
+      </button>
+      <button class="dock-btn" type="button" data-form="2" aria-label="生命">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.2 3.5c0 5 7.6 5 7.6 10s-7.6 5-7.6 7"/><path d="M15.8 3.5c0 5-7.6 5-7.6 10s7.6 5 7.6 7"/><path d="M8.2 8.3h7.6M8.2 13.8h7.6M8.2 18.9h7.6" stroke-opacity=".62"/></svg>
+        <span class="dock-label">生命</span><span class="dock-num">03</span>
+      </button>
+      <button class="dock-btn" type="button" data-form="3" aria-label="无限">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12c-2.2-3.4-4.3-5.6-6.8-4.4-2.5 1.2-2.5 7.6 0 8.8 2.5 1.2 4.6-1 6.8-4.4z"/><path d="M12 12c2.2 3.4 4.3 5.6 6.8 4.4 2.5-1.2 2.5-7.6 0-8.8-2.5-1.2-4.6 1-6.8 4.4z"/><circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/></svg>
+        <span class="dock-label">无限</span><span class="dock-num">04</span>
+      </button>
+      <button class="dock-btn" type="button" data-form="4" aria-label="心核">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S4.2 15.5 4.2 9.6A4.6 4.6 0 0 1 12 6.3a4.6 4.6 0 0 1 7.8 3.3c0 5.9-7.8 10.7-7.8 10.7z"/><path d="M7 12h2.2l1.1-2.3 1.5 4.4 1.4-3 1 1.9H17" stroke-opacity=".65" stroke-width="1.15"/></svg>
+        <span class="dock-label">心核</span><span class="dock-num">05</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <div class="cursor" id="cursor" aria-hidden="true"><div class="cursor-ring"></div><div class="cursor-dot"></div></div>
+
+  <div class="intro" id="intro">
+    <div class="intro-content">
+      <div class="intro-kicker">A FLASH 1214 GENERATIVE EXPERIENCE</div>
+      <h1 class="intro-title"><span class="thin">AETHER</span><span class="ital">IS</span></h1>
+      <div class="intro-cn">万象星海</div>
+      <p class="intro-sub">一场由 65,536 枚光粒、实时着色与生成式声场构成的星海交响</p>
+      <button class="enter-btn" id="enter-btn" type="button">
+        <span>进入星海</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>
+      </button>
+      <p class="intro-tip">建议佩戴耳机 · 点击后开启生成式环境声场</p>
+    </div>
+    <div class="intro-foot">65,536 PARTICLES · 5 MORPHIC FORMS · WEBGL2 HDR BLOOM · GENERATIVE AUDIO</div>
+  </div>
+
+  <div class="fallback" id="fallback">
+    <div>
+      <h2>AETHERIS</h2>
+      <p>当前浏览器或设备未启用 WebGL2，无法呈现实时粒子星海。<br>请使用较新版本的 Chrome / Edge / Firefox / Safari，并开启硬件加速后重试。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================================================
+   AETHERIS · 万象星海
+   An interactive generative light field.
+   Pure vanilla JS + WebGL2 (HDR particles, multi-pass bloom, procedural
+   cosmic background) + Web Audio (generative ambient soundscape).
+   ============================================================ */
+
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = (t) => t * t * (3 - 2 * t);
+const TAU = Math.PI * 2;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function gauss(rng) {
+  let u = 0, v = 0;
+  while (u === 0) u = rng();
+  while (v === 0) v = rng();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * v);
+}
+function hexToRgb(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+function hexToRgbCsv(hex) {
+  const c = hexToRgb(hex);
+  return `${Math.round(c[0] * 255)},${Math.round(c[1] * 255)},${Math.round(c[2] * 255)}`;
+}
+
+/* ------------------------------------------------------------
+   Forms / narrative
+   ------------------------------------------------------------ */
+const FORMS = [
+  {
+    id: 'nebula', en: 'NEBULA', cn: '星云', kicker: 'ORIGIN · 起源',
+    desc: '在引力与光之间，亿万尘埃学会了舞蹈。',
+    enDesc: 'Where gravity meets light, dust learns to dance.',
+    metaForm: 'GALACTIC SPIRAL', metaScale: '3-ARM / 65K',
+    accent: '#7ee8ff', accent2: '#ffd08a',
+    palette: ['#244bd6', '#5ddcff', '#ffe2ae'],
+    cam: { yaw: -0.32, pitch: 0.56 }, fit: [4.3, 2.7],
+    chord: [110.0, 164.81, 246.94, 329.63],
+    scale: [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1174.66],
+    bellEvery: 0.52, padCutoff: 680
+  },
+  {
+    id: 'bloom', en: 'BLOOM', cn: '花语', kicker: 'BLOOM · 绽放',
+    desc: '每一次绽放，都是时间写给生命的回信。',
+    enDesc: 'Every unfolding is a letter time writes back to life.',
+    metaForm: 'LAYERED ROSE', metaScale: '3 WHORLS / 65K',
+    accent: '#ff74b9', accent2: '#ffcf8f',
+    palette: ['#7c2fe0', '#ff549c', '#ffe1ac'],
+    cam: { yaw: 0.14, pitch: 0.92 }, fit: [4.2, 3.2],
+    chord: [130.81, 196.0, 293.66, 392.0],
+    scale: [659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51, 1567.98],
+    bellEvery: 0.46, padCutoff: 760
+  },
+  {
+    id: 'helix', en: 'HELIX', cn: '生命', kicker: 'CODE · 螺旋',
+    desc: '双螺旋深处，藏着所有生长的秘密。',
+    enDesc: 'Deep within the double helix hides the code of becoming.',
+    metaForm: 'DOUBLE STRAND', metaScale: '2.6 TURNS / 65K',
+    accent: '#41f0b0', accent2: '#9be8ff',
+    palette: ['#0a7f9a', '#31f0ac', '#d3fbff'],
+    cam: { yaw: -0.34, pitch: 0.08 }, fit: [2.35, 3.25], shiftPortrait: -0.185,
+    chord: [98.0, 146.83, 220.0, 293.66],
+    scale: [587.33, 739.99, 880.0, 987.77, 1108.73, 1318.51, 1479.98],
+    bellEvery: 0.50, padCutoff: 620
+  },
+  {
+    id: 'infinity', en: 'INFINITY', cn: '无限', kicker: 'LOOP · 回响',
+    desc: '没有起点，也没有终点，只有永恒的回响。',
+    enDesc: 'No beginning, no end — only the eternal echo.',
+    metaForm: 'TORUS KNOT (2,3)', metaScale: 'TREFOIL / 65K',
+    accent: '#b48cff', accent2: '#ff7ce6',
+    palette: ['#5028d8', '#f25cf4', '#8df4ff'],
+    cam: { yaw: 0.46, pitch: 0.64 }, fit: [3.4, 2.9],
+    chord: [123.47, 185.0, 277.18, 369.99],
+    scale: [493.88, 622.25, 739.99, 880.0, 932.33, 1108.73, 1244.51],
+    bellEvery: 0.44, padCutoff: 820
+  },
+  {
+    id: 'heart', en: 'HEART', cn: '心核', kicker: 'PULSE · 心跳',
+    desc: '当万千星辰同频，便有了心跳。',
+    enDesc: 'When a million stars align, a heartbeat is born.',
+    metaForm: 'PUFFED HEART', metaScale: 'SHELL + AURA / 65K',
+    accent: '#ff7a94', accent2: '#ffd08a',
+    palette: ['#c91c4d', '#ff4a78', '#ffd291'],
+    cam: { yaw: 0.02, pitch: 0.10 }, fit: [2.55, 2.35],
+    chord: [146.83, 220.0, 329.63, 440.0],
+    scale: [587.33, 659.25, 880.0, 1108.73, 1174.66, 1318.51, 1760.0],
+    bellEvery: 0.40, padCutoff: 700
+  }
+];
+
+/* ------------------------------------------------------------
+   Aspect-aware framing: each form declares its projected half-extents
+   [fitX, fitY] in world units. The camera distance is derived from the
+   current aspect ratio so every form is framed identically on ultrawide,
+   desktop and portrait phones alike.
+   ------------------------------------------------------------ */
+const CAM_FOV = 0.72;
+const CAM_HALF_TAN = Math.tan(CAM_FOV / 2);
+function fitDistance(index, asp) {
+  const f = FORMS[index].fit;
+  return Math.max(f[1], f[0] / Math.max(0.34, asp)) / CAM_HALF_TAN;
+}
+
+/* ------------------------------------------------------------
+   Procedural point-cloud geometry for the five forms
+   ------------------------------------------------------------ */
+function genNebula(a, N, rng) {
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    const isCore = rng() < 0.20;
+    const isHalo = !isCore && rng() < 0.10;
+    let x, y, z;
+    if (isHalo) {
+      const hr = 2.7 + rng() * 1.05;
+      const ha = rng() * TAU;
+      x = Math.cos(ha) * hr;
+      z = Math.sin(ha) * hr * 0.82;
+      y = gauss(rng) * 0.16 - 0.15;
+    } else {
+      const r = isCore ? Math.pow(rng(), 1.55) * 0.92 : 0.5 + Math.pow(rng(), 0.78) * 2.38;
+      const arm = Math.floor(rng() * 3);
+      const theta = isCore
+        ? rng() * TAU
+        : arm * (TAU / 3) + r * 2.18 + gauss(rng) * (0.10 + 0.30 / (0.7 + r));
+      const thickness = isCore
+        ? 0.28 + 0.36 * (1 - r / 1.1) * rng() + 0.10
+        : 0.08 + 0.18 * Math.max(0, 1 - r / 3.3) + 0.04;
+      x = Math.cos(theta) * r;
+      z = Math.sin(theta) * r * 0.82;
+      y = isCore ? gauss(rng) * Math.max(0.16, 0.42 * (1 - r * 0.45)) : gauss(rng) * thickness;
+      y -= 0.12;
+    }
+    a[o] = x * 1.04; a[o + 1] = y; a[o + 2] = z * 1.12;
+  }
+}
+
+function genBloom(a, N, rng) {
+  const goldenAngle = 2.399963229728653;
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    let x, y, z;
+    if (rng() < 0.78) {
+      const layer = Math.floor(rng() * 3); // 0 inner, 1 mid, 2 outer
+      const petals = [5, 6, 7][layer];
+      const p = Math.floor(rng() * petals);
+      const s = Math.pow(rng(), 0.86);
+      const len = 1.08 + layer * 0.60;
+      const baseR = 0.26 + layer * 0.32;
+      const envelope = Math.pow(Math.sin(Math.PI * clamp(s * 0.92 + 0.08, 0, 1)), 0.62);
+      const width = [0.30, 0.42, 0.48][layer];
+      const lat = (rng() * 2 - 1) * width * envelope;
+      const center = p * (TAU / petals) + layer * 0.56 + s * 0.16;
+      const radial = baseR + s * len - lat * lat * 0.25;
+      const ang = center + lat / Math.max(0.42, radial);
+      x = Math.cos(ang) * radial;
+      z = Math.sin(ang) * radial;
+      y = 0.26 + Math.sin(s * Math.PI * 0.92) * (0.58 - layer * 0.08)
+        + (layer === 0 ? 0.26 * (1 - s) : 0) - layer * 0.20 * s * s
+        + Math.cos(lat * 8.0) * 0.055 + gauss(rng) * 0.018;
+    } else {
+      const rr = Math.sqrt(rng()) * 0.98;
+      const th = i * goldenAngle + rng() * 0.35;
+      x = Math.cos(th) * rr;
+      z = Math.sin(th) * rr;
+      y = 0.22 + (0.98 - rr) * 0.55 + Math.sin(rr * 6.4) * 0.075 + gauss(rng) * 0.04;
+    }
+    a[o] = x * 1.12; a[o + 1] = (y - 0.16) * 1.05; a[o + 2] = z * 1.12;
+  }
+}
+
+function genHelix(a, N, rng) {
+  // A clean right-handed double helix (~2.5 turns): two crisp backbones,
+  // base-pair rungs aligned with the strands, and a sparse halo.
+  const radius = 0.94;
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    const t = (rng() * 2 - 1) * 2.25;
+    const ang = t * 1.14 * Math.PI; // shared phase so rungs always meet the strands
+    let x, y, z;
+    const roll = rng();
+    if (roll < 0.41) { // strand A
+      const r = radius + gauss(rng) * 0.068;
+      x = Math.cos(ang) * r; z = Math.sin(ang) * r; y = t + gauss(rng) * 0.028;
+    } else if (roll < 0.81) { // strand B — exactly half a turn out of phase
+      const r = radius + gauss(rng) * 0.068;
+      x = Math.cos(ang + Math.PI) * r; z = Math.sin(ang + Math.PI) * r; y = t + gauss(rng) * 0.028;
+    } else if (roll < 0.93) { // base-pair rungs spanning the two strands
+      const u = rng() * 2 - 1;
+      x = Math.cos(ang) * radius * u + gauss(rng) * 0.02;
+      z = Math.sin(ang) * radius * u + gauss(rng) * 0.02;
+      y = t + gauss(rng) * 0.02;
+    } else { // soft spiral aura
+      const ar = radius + 0.28 + Math.pow(rng(), 1.6) * 0.55;
+      const aa = ang + (rng() < 0.5 ? 0 : Math.PI) + gauss(rng) * 0.75;
+      x = Math.cos(aa) * ar; z = Math.sin(aa) * ar; y = t + gauss(rng) * 0.20;
+    }
+    a[o] = x * 1.16; a[o + 1] = y * 1.06; a[o + 2] = z * 1.16;
+  }
+}
+
+function genInfinity(a, N, rng) {
+  const P = (u) => {
+    const cr = 1.82 + 0.72 * Math.cos(3 * u);
+    return [cr * Math.cos(2 * u), 0.72 * Math.sin(3 * u) * 1.42, cr * Math.sin(2 * u)];
+  };
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    const u = rng() * TAU;
+    const p = P(u);
+    let x = p[0], y = p[1], z = p[2];
+    const roll = rng();
+    if (roll < 0.78) {
+      const q = P(u + 0.003);
+      let tx = q[0] - p[0], ty = q[1] - p[1], tz = q[2] - p[2];
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      tx /= tl; ty /= tl; tz /= tl;
+      let nx = ty * 0 - tz * 1, ny = tz * 0 - tx * 0, nz = tx * 1 - ty * 0;
+      let nl = Math.hypot(nx, ny, nz);
+      if (nl < 0.01) { nx = 0; ny = 1; nz = 0; nl = 1; }
+      nx /= nl; ny /= nl; nz /= nl;
+      const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx;
+      const tr = Math.sqrt(rng()) * 0.29 + 0.025;
+      const phi = rng() * TAU;
+      const c = Math.cos(phi) * tr, s = Math.sin(phi) * tr;
+      x += nx * c + bx * s; y += ny * c + by * s; z += nz * c + bz * s;
+    } else {
+      const ar = 0.38 + Math.pow(rng(), 1.4) * 0.58;
+      const phi = rng() * TAU;
+      x += Math.cos(phi) * ar * 0.8;
+      y += Math.sin(phi) * ar * 1.15;
+      z += Math.cos(phi + 1.7) * ar * 0.8;
+    }
+    a[o] = x * 0.98; a[o + 1] = y * 0.95; a[o + 2] = z * 0.98;
+  }
+}
+
+function genHeart(a, N, rng) {
+  for (let i = 0; i < N; i++) {
+    const o = i * 3;
+    let x = 0, y = 0, z = 0;
+    if (rng() < 0.11) { // orbiting stardust aura
+      const phi = rng() * TAU;
+      const theta = Math.acos(2 * rng() - 1);
+      const rr = 2.35 + rng() * 1.05;
+      x = Math.sin(theta) * Math.cos(phi) * rr * 1.06;
+      y = Math.cos(theta) * rr * 0.78 - 0.08;
+      z = Math.sin(theta) * Math.sin(phi) * rr * 0.64;
+    } else {
+      let tries = 0;
+      do {
+        x = (rng() * 2 - 1) * 1.28;
+        y = (rng() * 2 - 1) * 1.26;
+        tries++;
+      } while ((Math.pow(x * x + y * y - 1, 3) - x * x * y * y * y > 0) && tries < 40);
+      const rad2 = clamp((x * x + (y - 0.1) * (y - 0.1)) / 1.78, 0, 1);
+      const maxZ = 0.60 * Math.pow(Math.max(0, 1 - rad2 * 0.92), 0.58);
+      const shellBias = rng() < 0.64 ? (0.32 + 0.68 * Math.pow(rng(), 0.34)) : rng();
+      z = (rng() < 0.5 ? -1 : 1) * maxZ * shellBias + gauss(rng) * 0.015;
+      x *= 1.62; y = (y - 0.16) * 1.62; z *= 1.72;
+    }
+    a[o] = x; a[o + 1] = y; a[o + 2] = z;
+  }
+}
+
+/* ------------------------------------------------------------
+   WebGL helpers
+   ------------------------------------------------------------ */
+function compileShader(gl, type, src) {
+  const sh = gl.createShader(type);
+  gl.shaderSource(sh, src);
+  gl.compileShader(sh);
+  if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(sh);
+    gl.deleteShader(sh);
+    throw new Error('Shader compile error: ' + log);
+  }
+  return sh;
+}
+function createProgram(gl, vsSrc, fsSrc) {
+  const vs = compileShader(gl, gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl, gl.FRAGMENT_SHADER, fsSrc);
+  const p = gl.createProgram();
+  gl.attachShader(p, vs); gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  gl.deleteShader(vs); gl.deleteShader(fs);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    throw new Error('Program link error: ' + gl.getProgramInfoLog(p));
+  }
+  return p;
+}
+function mat4Perspective(out, fovy, aspect, near, far) {
+  const f = 1 / Math.tan(fovy / 2);
+  out[0] = f / aspect; out[1] = 0; out[2] = 0; out[3] = 0;
+  out[4] = 0; out[5] = f; out[6] = 0; out[7] = 0;
+  out[8] = 0; out[9] = 0; out[10] = (far + near) / (near - far); out[11] = -1;
+  out[12] = 0; out[13] = 0; out[14] = (2 * far * near) / (near - far); out[15] = 0;
+  return out;
+}
+function mat4ModelView(out, yaw, pitch, dist) {
+  // T(0,0,-dist) * Rx(pitch) * Ry(yaw)
+  const cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const cx = Math.cos(pitch), sx = Math.sin(pitch);
+  // Ry
+  const r00 = cy, r02 = sy, r20 = -sy, r22 = cy;
+  // Rx * Ry
+  // row0: [cy, 0, sy]
+  // row1: [sx*sy, cx, -sx*cy]  (since Rx = [1,0,0;0,cx,-sx;0,sx,cx])
+  // row2: [-cx*sy, sx, cx*cy]
+  out[0] = r00; out[1] = sx * sy; out[2] = -cx * sy; out[3] = 0;
+  out[4] = 0; out[5] = cx; out[6] = sx; out[7] = 0;
+  out[8] = r02; out[9] = -sx * cy; out[10] = cx * cy; out[11] = 0;
+  out[12] = 0; out[13] = 0; out[14] = -dist; out[15] = 1;
+  return out;
+}
+
+/* ------------------------------------------------------------
+   Shaders
+   ------------------------------------------------------------ */
+const PARTICLE_VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec4 aSeed;
+layout(location=1) in vec3 aP0;
+layout(location=2) in vec3 aP1;
+layout(location=3) in vec3 aP2;
+layout(location=4) in vec3 aP3;
+layout(location=5) in vec3 aP4;
+
+uniform float uTime;
+uniform float uWeights[5];
+uniform vec3 uPalette[15];
+uniform mat4 uModelView;
+uniform mat4 uProjection;
+uniform vec2 uResolution;
+uniform float uPointScale;
+uniform float uDist;
+uniform vec2 uMouse;
+uniform float uPointerEnergy;
+uniform vec4 uBurst;
+uniform float uPulse;
+uniform float uMorph;
+uniform float uDim;
+uniform float uOffsetY;
+
+out vec3 vColor;
+out float vAlpha;
+
+vec3 paletteFor(int k, float t) {
+  vec3 a = uPalette[k * 3 + 0];
+  vec3 b = uPalette[k * 3 + 1];
+  vec3 c = uPalette[k * 3 + 2];
+  vec3 col = mix(a, b, smoothstep(0.0, 0.58, t));
+  return mix(col, c, smoothstep(0.58, 1.0, t));
+}
+
+void main() {
+  vec3 P[5];
+  P[0] = aP0; P[1] = aP1; P[2] = aP2; P[3] = aP3; P[4] = aP4;
+  vec3 pos = vec3(0.0);
+  vec3 col = vec3(0.0);
+  float wsum = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float w = uWeights[i];
+    vec3 p = P[i];
+    float rad = length(p);
+    float t = clamp(rad * 0.21 + (aSeed.w - 0.5) * 0.36 + p.y * 0.055 + 0.08, 0.0, 1.0);
+    col += paletteFor(i, t) * w;
+    pos += p * w;
+    wsum += w;
+  }
+  col /= max(wsum, 0.0001);
+
+  // organic idle drift
+  float turb = 0.015 + uMorph * 0.58;
+  vec3 flow = vec3(
+    sin(uTime * 0.62 + aSeed.x * 37.0 + pos.y * 1.7),
+    cos(uTime * 0.54 + aSeed.z * 29.0 + pos.x * 1.9),
+    sin(uTime * 0.71 + aSeed.w * 31.0 + pos.z * 1.8)
+  );
+  pos += flow * turb * (0.55 + aSeed.x * 0.95);
+
+  // vortex during morph
+  float sw = uMorph * (1.15 + aSeed.x * 1.65);
+  float cs = cos(sw), sn = sin(sw);
+  pos.xz = mat2(cs, -sn, sn, cs) * pos.xz;
+  pos.y += sin(sw * 1.3 + aSeed.z * 6.283) * 0.22 * uMorph;
+
+  vec4 mv = uModelView * vec4(pos, 1.0);
+  vec4 clip = uProjection * mv;
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 ndc = clip.xy / max(clip.w, 0.0001);
+
+  // pointer gravity swirl
+  vec2 dm = ndc - uMouse;
+  dm.x *= aspect;
+  float near = exp(-dot(dm, dm) * 4.4) * uPointerEnergy;
+  vec2 tangent = vec2(-dm.y, dm.x) / max(length(dm), 0.001);
+  ndc += tangent * near * 0.030;
+
+  // click shockwave
+  float burstGlow = 0.0;
+  if (uBurst.z >= 0.0 && uBurst.z < 1.0) {
+    vec2 db = ndc - uBurst.xy;
+    db.x *= aspect;
+    float dist = length(db);
+    float radius = uBurst.z * 1.55;
+    float wave = exp(-pow((dist - radius) * 7.0, 2.0)) * (1.0 - uBurst.z);
+    ndc += normalize(db + 0.0001) * wave * 0.042 * uBurst.w;
+    burstGlow = wave * 2.6 * uBurst.w;
+  }
+  ndc.y += uOffsetY; // portrait composition: drop the artwork below the editorial header
+  clip.xy = ndc * clip.w;
+  gl_Position = clip;
+
+  float depth = max(0.1, -mv.z);
+  float scale = uPointScale * (uDist / depth);
+  float twinkle = 0.74 + 0.26 * sin(uTime * (0.8 + aSeed.z * 2.8) + aSeed.x * 40.0);
+  gl_PointSize = clamp(aSeed.y * scale * (0.94 + uPulse * 0.55 + near * 0.65 + burstGlow * 0.30), 1.0, 96.0);
+
+  float bright = (0.62 + aSeed.w * 0.55) * (0.78 + uPulse * 0.72 + near * 1.7 + burstGlow);
+  bright += pow(max(0.0, 1.0 - aSeed.y / 6.5), 2.0) * 0.16;
+  float fog = 1.0 - smoothstep(4.5, 13.5, depth);
+  vColor = col * bright * uDim * (0.85 + 0.15 * twinkle);
+  vAlpha = twinkle * mix(0.58, 1.0, fog);
+}`;
+
+const PARTICLE_FS = `#version 300 es
+precision highp float;
+in vec3 vColor;
+in float vAlpha;
+out vec4 fragColor;
+void main() {
+  vec2 p = gl_PointCoord - 0.5;
+  float r = length(p) * 2.0;
+  if (r > 1.0) discard;
+  float core = pow(max(0.0, 1.0 - r), 3.3);
+  float halo = exp(-r * r * 5.2) * 0.42;
+  float alpha = (core * 1.25 + halo * 0.62) * vAlpha;
+  fragColor = vec4(vColor * alpha, 1.0);
+}`;
+
+const FULLSCREEN_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const BRIGHT_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform float uThreshold;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec3 c = texture(uTex, vUv).rgb;
+  float br = max(c.r, max(c.g, c.b));
+  float knee = 0.48;
+  float soft = clamp(br - uThreshold + knee, 0.0, 2.0 * knee);
+  soft = soft * soft / (4.0 * knee + 0.0001);
+  float contrib = max(soft, br - uThreshold) / max(br, 0.0001);
+  fragColor = vec4(c * contrib, 1.0);
+}`;
+
+const BLUR_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uTex;
+uniform vec2 uStep;
+in vec2 vUv;
+out vec4 fragColor;
+void main() {
+  vec3 c = texture(uTex, vUv).rgb * 0.227027;
+  c += (texture(uTex, vUv + uStep * 1.384615).rgb + texture(uTex, vUv - uStep * 1.384615).rgb) * 0.316216;
+  c += (texture(uTex, vUv + uStep * 3.230769).rgb + texture(uTex, vUv - uStep * 3.230769).rgb) * 0.070270;
+  fragColor = vec4(c, 1.0);
+}`;
+
+const COMPOSITE_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uScene;
+uniform sampler2D uBloomA;
+uniform sampler2D uBloomB;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform vec3 uAccent;
+uniform vec3 uAccent2;
+uniform float uPulse;
+uniform float uDim;
+uniform float uBurstFlash;
+in vec2 vUv;
+out vec4 fragColor;
+
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+vec2 hash22(vec2 p) {
+  float n = hash21(p);
+  return vec2(n, hash21(p + n));
+}
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p = p * 2.03 + vec2(11.7, 7.3);
+    a *= 0.5;
+  }
+  return v;
+}
+float starLayer(vec2 uv, float scale, float density, float t) {
+  vec2 p = uv * scale;
+  vec2 id = floor(p);
+  vec2 f = fract(p) - 0.5;
+  float n = hash21(id);
+  if (n < density) return 0.0;
+  vec2 off = (hash22(id + 1.7) - 0.5) * 0.72;
+  float d = length(f - off);
+  float tw = 0.58 + 0.42 * sin(t * (0.5 + hash21(id + 5.0) * 2.0) + n * 40.0);
+  float size = mix(0.032, 0.088, hash21(id + 9.0));
+  return smoothstep(size, 0.0, d) * tw * mix(0.25, 1.0, (n - density) / (1.0 - density));
+}
+
+void main() {
+  vec2 uv = vUv;
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 p = (uv - 0.5) * vec2(aspect, 1.0);
+  float r = length(p);
+
+  // deep-space base
+  vec3 bg = mix(vec3(0.010, 0.016, 0.042), vec3(0.002, 0.003, 0.011), smoothstep(0.0, 0.95, r));
+
+  // aurora / nebula wisps
+  float t = uTime;
+  float n1 = fbm(p * 1.75 + vec2(t * 0.012, -t * 0.009));
+  float n2 = fbm(p * 3.2 - vec2(t * 0.015, t * 0.007) + 5.0);
+  float cloud = smoothstep(0.46, 0.83, n1 * 0.72 + n2 * 0.42);
+  bg += uAccent * 0.10 * cloud * (0.78 + 0.30 * sin(t * 0.25)) * (1.0 - smoothstep(0.3, 1.0, r));
+  bg += uAccent2 * 0.07 * smoothstep(0.50, 0.88, fbm(p * 2.1 + 2.7 - vec2(t * 0.010, 0.0))) * (1.0 - smoothstep(0.1, 0.92, r));
+
+  // three parallax star layers
+  vec2 suv = vec2(uv.x * aspect, uv.y);
+  float stars = starLayer(suv, 145.0, 0.972, t) * 0.85
+              + starLayer(suv + 3.7, 235.0, 0.981, t * 0.8) * 0.52
+              + starLayer(suv + 9.1, 82.0, 0.990, t * 0.6) * 1.30;
+  bg += vec3(0.72, 0.82, 1.0) * stars * 0.58;
+
+  vec3 scene = texture(uScene, uv).rgb;
+  vec3 bloom = texture(uBloomA, uv).rgb * 0.66 + texture(uBloomB, uv).rgb * 0.92;
+
+  vec3 col = bg * uDim + scene + bloom * (0.76 + uPulse * 0.28);
+  col += uAccent * uPulse * 0.026 * exp(-r * 2.3);
+  col += uAccent * uBurstFlash * 0.055 * exp(-r * 1.8);
+
+  // ACES tone map
+  col *= 1.04;
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+
+  // vignette
+  float vig = smoothstep(1.06, 0.22, length((uv - 0.5) * vec2(aspect, 1.0)));
+  col *= mix(0.52, 1.0, vig);
+
+  // fine film grain
+  col += (hash21(gl_FragCoord.xy + fract(t) * vec2(37.0, 17.0)) - 0.5) * 0.022;
+  fragColor = vec4(max(col, 0.0), 1.0);
+}`;
+
+/* ------------------------------------------------------------
+   App init
+   ------------------------------------------------------------ */
+const canvas = $('#gl');
+const fxCanvas = $('#fx');
+const fx = fxCanvas.getContext('2d');
+const params = new URLSearchParams(location.search);
+const AUTO = params.get('autostart') === '1';
+const PARAM_FORM = clamp(parseInt(params.get('form') || '0', 10) || 0, 0, FORMS.length - 1);
+const PARAM_UI_OFF = params.get('ui') === '0';
+const PARAM_QUALITY_HIGH = params.get('q') === 'high';
+const PARAM_CLEAN = params.get('clean') === '1'; // suppress onboarding toast / transient UI for clean captures
+const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const IS_COARSE = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+const IS_SMALL = Math.min(window.innerWidth, window.innerHeight) < 700;
+
+let gl = null;
+try {
+  gl = canvas.getContext('webgl2', {
+    antialias: false, alpha: false, depth: false, stencil: false,
+    powerPreference: 'high-performance', preserveDrawingBuffer: true
+  });
+} catch (e) { gl = null; }
+
+if (!gl) {
+  $('#fallback').classList.add('is-show');
+  $('#intro').style.display = 'none';
+  return;
+}
+
+/* ------------------ Shader programs ------------------ */
+let progParticle, progBright, progBlur, progComposite;
+try {
+  progParticle = createProgram(gl, PARTICLE_VS, PARTICLE_FS);
+  progBright = createProgram(gl, FULLSCREEN_VS, BRIGHT_FS);
+  progBlur = createProgram(gl, FULLSCREEN_VS, BLUR_FS);
+  progComposite = createProgram(gl, FULLSCREEN_VS, COMPOSITE_FS);
+} catch (err) {
+  console.error(err);
+  $('#fallback').classList.add('is-show');
+  $('#fallback p').textContent = '渲染着色器初始化失败：' + err.message;
+  $('#intro').style.display = 'none';
+  return;
+}
+
+const U = {};
+function getUniforms(program, names) {
+  const map = {};
+  names.forEach(n => map[n] = gl.getUniformLocation(program, n));
+  return map;
+}
+U.particle = getUniforms(progParticle, ['uTime','uWeights[0]','uPalette[0]','uModelView','uProjection','uResolution','uPointScale','uDist','uMouse','uPointerEnergy','uBurst','uPulse','uMorph','uDim','uOffsetY']);
+U.bright = getUniforms(progBright, ['uTex','uThreshold']);
+U.blur = getUniforms(progBlur, ['uTex','uStep']);
+U.composite = getUniforms(progComposite, ['uScene','uBloomA','uBloomB','uResolution','uTime','uAccent','uAccent2','uPulse','uDim','uBurstFlash']);
+
+/* ------------------ Particle data ------------------ */
+const N = 65536; // 2^16 particles — full count on every device; weak GPUs are handled by adaptive resolution
+const seedData = new Float32Array(N * 4);
+const targetData = [new Float32Array(N * 3), new Float32Array(N * 3), new Float32Array(N * 3), new Float32Array(N * 3), new Float32Array(N * 3)];
+{
+  const rng = mulberry32(12142026);
+  for (let i = 0; i < N; i++) {
+    const o = i * 4;
+    seedData[o] = rng();
+    const roll = rng();
+    seedData[o + 1] = roll < 0.70 ? 0.52 + rng() * 0.82 : (roll < 0.92 ? 1.35 + rng() * 1.15 : 2.4 + rng() * 2.7);
+    seedData[o + 2] = rng();
+    seedData[o + 3] = rng();
+  }
+  genNebula(targetData[0], N, mulberry32(101));
+  genBloom(targetData[1], N, mulberry32(202));
+  genHelix(targetData[2], N, mulberry32(303));
+  genInfinity(targetData[3], N, mulberry32(404));
+  genHeart(targetData[4], N, mulberry32(505));
+}
+
+const paletteFlat = new Float32Array(15 * 3);
+FORMS.forEach((f, i) => {
+  for (let j = 0; j < 3; j++) {
+    const c = hexToRgb(f.palette[j]);
+    paletteFlat[(i * 3 + j) * 3 + 0] = c[0];
+    paletteFlat[(i * 3 + j) * 3 + 1] = c[1];
+    paletteFlat[(i * 3 + j) * 3 + 2] = c[2];
+  }
+});
+
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+function attrib(loc, data, size) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
+}
+attrib(0, seedData, 4);
+attrib(1, targetData[0], 3);
+attrib(2, targetData[1], 3);
+attrib(3, targetData[2], 3);
+attrib(4, targetData[3], 3);
+attrib(5, targetData[4], 3);
+gl.bindVertexArray(null);
+
+/* ------------------ Render targets ------------------ */
+let useHDR = false;
+try {
+  if (gl.getExtension('EXT_color_buffer_float')) {
+    const extLinear = gl.getExtension('OES_texture_float_linear');
+    // test a tiny FBO
+    const testTex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, testTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, 4, 4, 0, gl.RGBA, gl.HALF_FLOAT, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const testFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, testFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, testTex, 0);
+    useHDR = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.deleteFramebuffer(testFbo); gl.deleteTexture(testTex);
+  }
+} catch (e) { useHDR = false; }
+
+const internalFmt = useHDR ? gl.RGBA16F : gl.RGBA8;
+const typeFmt = useHDR ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+
+function createTarget(w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internalFmt, w, h, 0, gl.RGBA, typeFmt, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return { tex, fbo, w, h };
+}
+function destroyTarget(t) {
+  if (!t) return;
+  gl.deleteFramebuffer(t.fbo); gl.deleteTexture(t.tex);
+}
+
+const targets = { scene: null, a0: null, a1: null, b0: null, b1: null };
+let W = 0, H = 0, DPR = 1;
+let aspect = 1;
+let renderScale = 1; // adaptive: lowered automatically on sustained low frame rates
+
+function resize() {
+  const cw = Math.max(320, window.innerWidth);
+  const ch = Math.max(240, window.innerHeight);
+  try { DPR = Math.min(window.devicePixelRatio || 1, 1.5); } catch (e) { DPR = 1; }
+  if (IS_SMALL) DPR = Math.min(DPR, 1.25);
+  W = Math.max(2, Math.round(cw * DPR * renderScale));
+  H = Math.max(2, Math.round(ch * DPR * renderScale));
+  canvas.width = W; canvas.height = H;
+  canvas.style.width = cw + 'px'; canvas.style.height = ch + 'px';
+  aspect = W / H;
+
+  const fw = Math.round(cw * DPR), fh = Math.round(ch * DPR);
+  fxCanvas.width = fw; fxCanvas.height = fh;
+  fxCanvas.style.width = cw + 'px'; fxCanvas.style.height = ch + 'px';
+  fx.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+  const rw = Math.max(2, Math.round(W * 0.5));
+  const rh = Math.max(2, Math.round(H * 0.5));
+  const qw = Math.max(2, Math.round(W * 0.25));
+  const qh = Math.max(2, Math.round(H * 0.25));
+  ['scene', 'a0', 'a1', 'b0', 'b1'].forEach(k => destroyTarget(targets[k]));
+  targets.scene = createTarget(W, H);
+  targets.a0 = createTarget(rw, rh);
+  targets.a1 = createTarget(rw, rh);
+  targets.b0 = createTarget(qw, qh);
+  targets.b1 = createTarget(qw, qh);
+}
+window.addEventListener('resize', resize, { passive: true });
+resize();
+
+/* ------------------ State ------------------ */
+const state = {
+  current: PARAM_FORM,
+  weights: [0, 0, 0, 0, 0],
+  targetWeights: [0, 0, 0, 0, 0],
+  time: 0,
+  entered: false,
+  uiHidden: false,
+  autoTour: false,
+  tourElapsed: 0,
+  tourInterval: 9.5,
+  pulse: 0,
+  autoBeat: 0,
+  burst: { x: 0, y: 0, progress: 1, amp: 0, flash: 0 },
+  pointerEnergy: 0,
+  lastInteraction: performance.now(),
+  fps: 60,
+  fpsAccum: 0,
+  fpsFrames: 0,
+  lastHudUpdate: 0,
+  zoomT: 1, // user zoom multiplier on top of the aspect-aware fit distance
+  cam: {
+    yaw: FORMS[PARAM_FORM].cam.yaw, pitch: FORMS[PARAM_FORM].cam.pitch, dist: fitDistance(PARAM_FORM, aspect),
+    tYaw: FORMS[PARAM_FORM].cam.yaw, tPitch: FORMS[PARAM_FORM].cam.pitch, tDist: fitDistance(PARAM_FORM, aspect),
+    drag: false, vYaw: 0, vPitch: 0, lastDragTime: -10,
+    pointerX: 0, pointerY: 0, smoothX: 0, smoothY: 0, pointerMove: 0
+  }
+};
+// keep framing correct when the viewport (or device orientation) changes
+window.addEventListener('resize', () => {
+  state.cam.tDist = fitDistance(state.current, aspect) * state.zoomT;
+}, { passive: true });
+state.weights[state.current] = 1;
+state.targetWeights[state.current] = 1;
+
+const mouse = { x: 0.5, y: 0.5, nx: 0, ny: 0, inside: false };
+
+/* ------------------ FX overlay (2D) ------------------ */
+const rings = [];
+const sparks = [];
+function spawnRing(x, y, opt = {}) {
+  rings.push({
+    x, y, t: 0, dur: opt.dur || 920,
+    r0: opt.r0 || 8, r1: opt.r1 || 170,
+    color: opt.color || 'accent', alpha: opt.alpha == null ? 0.75 : opt.alpha,
+    width: opt.width || 1.4
+  });
+}
+function spawnSparks(x, y, count, accent) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * TAU;
+    const sp = 60 + Math.random() * 260;
+    sparks.push({
+      x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      life: 0, dur: 0.5 + Math.random() * 0.9,
+      size: 0.8 + Math.random() * 1.6,
+      color: Math.random() < 0.35 ? '255,220,160' : accent,
+      trail: 0.5 + Math.random() * 0.8
+    });
+  }
+}
+function updateFx(dt, accentRgb) {
+  // rings
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i]; r.t += dt * 1000;
+    if (r.t >= r.dur) rings.splice(i, 1);
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const s = sparks[i]; s.life += dt;
+    if (s.life >= s.dur) { sparks.splice(i, 1); continue; }
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    s.vx *= Math.pow(0.06, dt); s.vy = s.vy * Math.pow(0.06, dt) + 12 * dt;
+  }
+  fx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  const accent = accentRgb || '126,232,255';
+  for (const r of rings) {
+    const p = clamp(r.t / r.dur, 0, 1);
+    const e = 1 - Math.pow(1 - p, 3);
+    const rad = lerp(r.r0, r.r1, e);
+    const a = (1 - p) * r.alpha;
+    const col = r.color === 'gold' ? '239,209,149' : r.color === 'accent2' ? '255,208,138' : accent;
+    fx.save();
+    fx.globalCompositeOperation = 'lighter';
+    fx.beginPath(); fx.arc(r.x, r.y, rad, 0, TAU);
+    fx.strokeStyle = `rgba(${col},${a.toFixed(3)})`;
+    fx.lineWidth = r.width * (1 - p * 0.55);
+    fx.shadowColor = `rgba(${col},${(a * 0.9).toFixed(3)})`; fx.shadowBlur = 18;
+    fx.stroke();
+    // inner secondary ring
+    fx.beginPath(); fx.arc(r.x, r.y, rad * 0.86, 0, TAU);
+    fx.strokeStyle = `rgba(255,245,220,${(a * 0.28).toFixed(3)})`;
+    fx.lineWidth = 0.8; fx.shadowBlur = 8; fx.stroke();
+    fx.restore();
+  }
+  for (const s of sparks) {
+    const p = s.life / s.dur;
+    const a = (1 - p) * (1 - p * 0.3);
+    fx.save();
+    fx.globalCompositeOperation = 'lighter';
+    const tx = s.x - s.vx * 0.035 * s.trail;
+    const ty = s.y - s.vy * 0.035 * s.trail;
+    const g = fx.createLinearGradient(s.x, s.y, tx, ty);
+    g.addColorStop(0, `rgba(${s.color},${(a * 0.9).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${s.color},0)`);
+    fx.strokeStyle = g; fx.lineWidth = s.size * (1 - p * 0.5); fx.lineCap = 'round';
+    fx.beginPath(); fx.moveTo(s.x, s.y); fx.lineTo(tx, ty); fx.stroke();
+    fx.beginPath(); fx.arc(s.x, s.y, s.size * 0.55, 0, TAU);
+    fx.fillStyle = `rgba(255,245,220,${(a * 0.85).toFixed(3)})`; fx.fill();
+    fx.restore();
+  }
+}
+
+/* ------------------ Audio engine ------------------ */
+class AetherAudio {
+  constructor() {
+    this.ctx = null;
+    this.master = null;
+    this.analyser = null;
+    this.freq = null;
+    this.time = null;
+    this.enabled = false;
+    this.ready = false;
+    this.padVoices = [];
+    this.subOsc = null;
+    this.padFilter = null;
+    this.delay = null;
+    this.delayFb = null;
+    this.wet = null;
+    this.padBus = null;
+    this.masterTarget = 0.62;
+    this.lastNote = 0;
+    this.nextNoteAt = 0;
+    this.form = 0;
+    this.timer = null;
+    this.energy = 0;
+    this.bellTimes = [];
+  }
+  supported() {
+    return !!(window.AudioContext || window.webkitAudioContext);
+  }
+  init() {
+    if (this.ready) return true;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      const ctx = new AC({ latencyHint: 'interactive' });
+      this.ctx = ctx;
+      const master = ctx.createGain(); master.gain.value = 0;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -18; comp.knee.value = 22; comp.ratio.value = 4; comp.attack.value = 0.012; comp.release.value = 0.3;
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.82;
+      this.freq = new Uint8Array(analyser.frequencyBinCount);
+      this.time = new Float32Array(analyser.fftSize);
+      this.analyser = analyser;
+
+      // lush reverb impulse
+      const convolver = ctx.createConvolver();
+      const len = Math.floor(ctx.sampleRate * 3.6);
+      const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+      for (let ch = 0; ch < 2; ch++) {
+        const data = ir.getChannelData(ch);
+        for (let i = 0; i < len; i++) {
+          const t = i / len;
+          const decay = Math.pow(1 - t, 2.8);
+          data[i] = (Math.random() * 2 - 1) * decay * 0.55;
+        }
+      }
+      convolver.buffer = ir;
+      const wet = ctx.createGain(); wet.gain.value = 0.46;
+      this.wet = wet;
+      // stereo delay
+      const delay = ctx.createDelay(1.0); delay.delayTime.value = 0.47;
+      const fb = ctx.createGain(); fb.gain.value = 0.24;
+      const delayWet = ctx.createGain(); delayWet.gain.value = 0.22;
+      this.delay = delay; this.delayFb = fb; this.delayWet = delayWet;
+
+      // pad filter + bus
+      const padFilter = ctx.createBiquadFilter();
+      padFilter.type = 'lowpass'; padFilter.frequency.value = 660; padFilter.Q.value = 0.7;
+      const padBus = ctx.createGain(); padBus.gain.value = 0.16;
+      this.padFilter = padFilter; this.padBus = padBus;
+
+      padBus.connect(padFilter);
+      padFilter.connect(master);
+      padFilter.connect(convolver);
+      convolver.connect(wet); wet.connect(master);
+      delay.connect(fb); fb.connect(delay); delay.connect(delayWet); delayWet.connect(master);
+      delayWet.connect(convolver);
+      master.connect(comp); comp.connect(analyser); analyser.connect(ctx.destination);
+      this.master = master;
+
+      // warm pad: 4 notes x 2 oscillators
+      const chord = FORMS[this.form].chord;
+      const voiceGains = [0.20, 0.16, 0.13, 0.11];
+      const detunes = [-7, 7];
+      for (let n = 0; n < 4; n++) {
+        const g = ctx.createGain(); g.gain.value = voiceGains[n];
+        const lfo = ctx.createOscillator(); lfo.frequency.value = 0.08 + n * 0.027;
+        const lfoGain = ctx.createGain(); lfoGain.gain.value = 0.035;
+        lfo.connect(lfoGain); lfoGain.connect(g.gain); lfo.start();
+        const oscs = [];
+        for (let k = 0; k < 2; k++) {
+          const osc = ctx.createOscillator();
+          osc.type = k === 0 ? 'triangle' : 'sine';
+          osc.frequency.value = chord[n] * (k === 0 ? 1 : 1.0);
+          osc.detune.value = detunes[k];
+          osc.connect(g); osc.start();
+          oscs.push(osc);
+        }
+        g.connect(padBus);
+        this.padVoices.push({ g, oscs, base: chord[n] });
+      }
+      // gentle high shimmer
+      const shim = ctx.createOscillator(); shim.type = 'sine'; shim.frequency.value = chord[3] * 2;
+      const shimGain = ctx.createGain(); shimGain.gain.value = 0.035;
+      const shimLfo = ctx.createOscillator(); shimLfo.frequency.value = 0.11;
+      const shimLfoGain = ctx.createGain(); shimLfoGain.gain.value = 0.028;
+      shimLfo.connect(shimLfoGain); shimLfoGain.connect(shimGain.gain);
+      shim.connect(shimGain); shimGain.connect(padBus); shimGain.connect(convolver);
+      shim.start(); shimLfo.start();
+      this.shimmer = { shim, shimGain };
+
+      // sub drone
+      const sub = ctx.createOscillator(); sub.type = 'sine'; sub.frequency.value = chord[0] * 0.5;
+      const subGain = ctx.createGain(); subGain.gain.value = 0.055;
+      sub.connect(subGain); subGain.connect(master); sub.start();
+      this.sub = { osc: sub, gain: subGain };
+
+      this.ready = true;
+      this.nextNoteAt = ctx.currentTime + 0.8;
+      return true;
+    } catch (e) {
+      console.warn('Audio unavailable:', e);
+      this.ready = false;
+      return false;
+    }
+  }
+  async start() {
+    if (!this.supported()) return false;
+    if (!this.init()) return false;
+    try { if (this.ctx.state === 'suspended') await this.ctx.resume(); } catch (e) {}
+    this.enabled = true;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
+    this.master.gain.exponentialRampToValueAtTime(this.masterTarget, now + 2.8);
+    if (!this.timer) {
+      this.timer = setInterval(() => this.schedule(), 90);
+    }
+    return true;
+  }
+  setEnabled(on) {
+    if (!this.ready) return false;
+    if (on && !this.enabled) { this.start(); return true; }
+    this.enabled = on;
+    const ctx = this.ctx, now = ctx.currentTime;
+    this.master.gain.cancelScheduledValues(now);
+    this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value), now);
+    this.master.gain.exponentialRampToValueAtTime(on ? this.masterTarget : 0.0001, now + (on ? 1.2 : 0.6));
+    return true;
+  }
+  setForm(index, bright = true) {
+    this.form = index;
+    if (!this.ready) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const form = FORMS[index];
+    this.padVoices.forEach((v, n) => {
+      const f = form.chord[n] || form.chord[form.chord.length - 1];
+      v.oscs.forEach(o => {
+        try {
+          o.frequency.cancelScheduledValues(now);
+          o.frequency.setTargetAtTime(f, now + 0.05, 0.75);
+        } catch (e) {}
+      });
+    });
+    if (this.shimmer) {
+      this.shimmer.shim.frequency.setTargetAtTime(form.chord[3] * 2, now + 0.05, 0.8);
+      this.shimmer.shimGain.gain.cancelScheduledValues(now);
+      this.shimmer.shimGain.gain.setTargetAtTime(0.045, now, 0.6);
+    }
+    if (this.sub) this.sub.osc.frequency.setTargetAtTime(form.chord[0] * 0.5, now + 0.05, 0.9);
+    this.padFilter.frequency.cancelScheduledValues(now);
+    this.padFilter.frequency.setTargetAtTime(form.padCutoff, now + 0.1, 0.8);
+    if (bright && this.enabled) {
+      // little ascending bloom of bells on change
+      const notes = form.scale;
+      for (let i = 0; i < 3; i++) {
+        this.bell(now + 0.05 + i * 0.11, notes[(i * 2 + 1) % notes.length], 0.065 + i * 0.012, 0.8 + i * 0.16, 2100 + i * 360);
+      }
+    }
+  }
+  schedule() {
+    if (!this.ready || !this.enabled) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    if (this.nextNoteAt < now - 0.25) this.nextNoteAt = now + 0.05;
+    const form = FORMS[this.form];
+    while (this.nextNoteAt < now + 0.3) {
+      const t = this.nextNoteAt;
+      // choose a note — favor upper register, pentatonic-ish
+      const sc = form.scale;
+      const pickRoll = Math.random();
+      let idx = Math.floor(Math.random() * sc.length);
+      if (pickRoll < 0.25) idx = 0;
+      if (pickRoll > 0.82) idx = sc.length - 1;
+      const freq = sc[idx];
+      const vel = 0.06 + Math.random() * 0.055;
+      this.bell(t, freq, vel, 1.0, 2200 + Math.random() * 1600);
+      // occasional double sparkle
+      if (Math.random() < 0.24) this.bell(t + 0.12 + Math.random() * 0.08, sc[(idx + 2) % sc.length], vel * 0.55, 0.7, 2600);
+      this.nextNoteAt += form.bellEvery * (0.78 + Math.random() * 0.5);
+      // schedule visual pulse to match bell (approx)
+      const ms = Math.max(0, (t - now) * 1000);
+      setTimeout(() => {
+        if (!this.enabled) return;
+        state.pulse = Math.max(state.pulse, 0.42 + vel * 4.5);
+        this.bellTimes.push(performance.now());
+        if (this.bellTimes.length > 8) this.bellTimes.shift();
+      }, ms);
+    }
+  }
+  bell(t, freq, vel, pan = 1.0, bright = 2200) {
+    const ctx = this.ctx;
+    try {
+      const osc = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const g = ctx.createGain();
+      const g2 = ctx.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(freq, t);
+      osc2.type = 'triangle'; osc2.frequency.setValueAtTime(freq * 2.004, t);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vel, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(vel * 0.32, t + 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 3.4);
+      g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(vel * 0.22, t + 0.008);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+      let out = g;
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.value = clamp((Math.random() * 2 - 1) * 0.72, -0.85, 0.85);
+        g.connect(p); out = p;
+      }
+      osc.connect(g); osc2.connect(g2); g2.connect(g);
+      out.connect(this.master);
+      if (this.delay) out.connect(this.delay);
+      // extra sparkle partial through separate gain for reverb
+      const rev = ctx.createGain(); rev.gain.value = 0.6; g.connect(rev); rev.connect(this.wet);
+      osc.start(t); osc2.start(t);
+      osc.stop(t + 3.6); osc2.stop(t + 1.8);
+    } catch (e) {}
+  }
+  burst() {
+    if (!this.ready || !this.enabled) return;
+    const ctx = this.ctx, now = ctx.currentTime;
+    const form = FORMS[this.form];
+    // airy upward sweep
+    try {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      const f0 = 260 + Math.random() * 60;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(f0, now);
+      osc.frequency.exponentialRampToValueAtTime(f0 * 2.4, now + 0.42);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.055, now + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+      osc.connect(g); g.connect(this.master); g.connect(this.wet);
+      osc.start(now); osc.stop(now + 0.65);
+    } catch (e) {}
+    // bright bell cluster
+    const notes = form.scale;
+    this.bell(now, notes[0], 0.085, 1, 2400);
+    this.bell(now + 0.06, notes[2 % notes.length], 0.07, 1, 3000);
+    this.bell(now + 0.13, notes[4 % notes.length], 0.06, 1, 3600);
+    this.bell(now + 0.21, notes[notes.length - 1], 0.045, 1, 4200);
+  }
+  readEnergy(dt) {
+    if (!this.ready || !this.enabled) {
+      this.energy += (0 - this.energy) * Math.min(1, dt * 2.5);
+      return this.energy;
+    }
+    try {
+      this.analyser.getByteFrequencyData(this.freq);
+      this.analyser.getFloatTimeDomainData(this.time);
+      let sum = 0;
+      for (let i = 0; i < this.time.length; i++) sum += this.time[i] * this.time[i];
+      const rms = Math.sqrt(sum / this.time.length);
+      const target = clamp(rms * 5.2, 0, 1);
+      this.energy += (target - this.energy) * Math.min(1, dt * 6.0);
+    } catch (e) {}
+    return this.energy;
+  }
+}
+const audio = new AetherAudio();
+
+/* ------------------ DOM refs ------------------ */
+const el = {
+  app: $('#app'), intro: $('#intro'), hero: $('#hero'),
+  heroIdx: $('#hero-idx'), heroKicker: $('#hero-kicker'), heroEn: $('#hero-en'), heroCn: $('#hero-cn'),
+  heroDesc: $('#hero-desc'), heroEnDesc: $('#hero-en-desc'), metaForm: $('#meta-form'), metaScale: $('#meta-scale'),
+  dock: $('#dock'), dockButtons: $$('.dock-btn'),
+  statParticles: $('#stat-particles'), statFps: $('#stat-fps'), statMorph: $('#stat-morph'),
+  energyFill: $('#energy-fill'), eq: $('#eq'), hint: $('#hint'),
+  btnTour: $('#btn-tour'), btnSound: $('#btn-sound'), btnSave: $('#btn-save'), btnFull: $('#btn-full'), btnHide: $('#btn-hide'),
+  enterBtn: $('#enter-btn'), toast: $('#toast'), cursor: $('#cursor'), icoSound: $('#ico-sound')
+};
+
+// EQ bars
+const eqBars = [];
+for (let i = 0; i < 16; i++) {
+  const s = document.createElement('span');
+  el.eq.appendChild(s); eqBars.push(s);
+}
+
+/* ------------------ Formatting & UI ------------------ */
+el.statParticles.textContent = N.toLocaleString('en-US');
+
+let toastTimer = 0;
+function toast(msg, duration = 2200) {
+  el.toast.innerHTML = msg;
+  el.toast.classList.add('is-show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('is-show'), duration);
+}
+
+function applyTheme(index) {
+  const f = FORMS[index];
+  const root = document.documentElement.style;
+  root.setProperty('--accent', f.accent);
+  root.setProperty('--accent-rgb', hexToRgbCsv(f.accent));
+  root.setProperty('--accent-2', f.accent2);
+}
+
+let heroTimer = 0;
+function updateHero(index, animate = true) {
+  const f = FORMS[index];
+  const apply = () => {
+    el.heroIdx.textContent = String(index + 1).padStart(2, '0');
+    el.heroKicker.textContent = f.kicker;
+    el.heroEn.textContent = f.en;
+    el.heroCn.textContent = f.cn;
+    el.heroDesc.textContent = f.desc;
+    el.heroEnDesc.textContent = f.enDesc;
+    el.metaForm.textContent = f.metaForm;
+    el.metaScale.textContent = f.metaScale;
+    if (animate) {
+      el.hero.classList.remove('is-switching');
+    }
+  };
+  clearTimeout(heroTimer);
+  if (!animate) { apply(); return; }
+  el.hero.classList.add('is-switching');
+  heroTimer = setTimeout(apply, 220);
+}
+
+function setForm(index, opts = {}) {
+  index = ((index % FORMS.length) + FORMS.length) % FORMS.length;
+  const changed = index !== state.current;
+  state.current = index;
+  state.targetWeights = [0, 0, 0, 0, 0];
+  state.targetWeights[index] = 1;
+  applyTheme(index);
+  updateHero(index, opts.animate !== false);
+  el.dockButtons.forEach((b, i) => {
+    b.classList.toggle('is-active', i === index);
+    b.setAttribute('aria-current', i === index ? 'true' : 'false');
+  });
+  const cam = FORMS[index].cam;
+  if (opts.camera !== false) {
+    state.cam.tYaw = cam.yaw;
+    state.cam.tPitch = cam.pitch;
+    state.zoomT = 1;
+    state.cam.tDist = fitDistance(index, aspect);
+  }
+  if (changed) {
+    state.pulse = Math.max(state.pulse, 0.9);
+    if (opts.ring !== false) {
+      const cx = window.innerWidth * 0.5, cy = window.innerHeight * 0.5;
+      spawnRing(cx, cy, { r0: 20, r1: Math.min(window.innerWidth, window.innerHeight) * 0.46, dur: 1150, alpha: 0.42, width: 1.2 });
+    }
+    audio.setForm(index, true);
+    if (state.autoTour) state.tourElapsed = 0;
+  }
+  if (opts.toast && state.entered) toast(`<b>${f2cn(index)}</b> · ${FORMS[index].en}`);
+}
+function f2cn(i) { return FORMS[i].cn; }
+
+/* ------------------ Intro / enter ------------------ */
+function enterExperience(instant = false) {
+  if (state.entered) return;
+  state.entered = true;
+  document.body.classList.remove('intro-open');
+  state.lastInteraction = performance.now();
+  const finish = () => {
+    el.intro.classList.add('is-leaving');
+    setTimeout(() => { el.intro.style.display = 'none'; }, 1400);
+  };
+  if (instant) {
+    el.intro.style.transition = 'none';
+    el.intro.classList.add('is-leaving');
+    el.intro.style.display = 'none';
+  } else {
+    finish();
+    audio.start().then(ok => {
+      if (ok) {
+        el.btnSound.setAttribute('aria-pressed', 'true');
+        updateSoundIcon(true);
+      }
+    });
+  }
+  if (instant) {
+    updateSoundIcon(false);
+  }
+  // opening pulse
+  state.pulse = 1.0;
+  if (!PARAM_CLEAN) {
+    const cx = window.innerWidth / 2, cy = window.innerHeight * 0.48;
+    spawnRing(cx, cy, { r0: 24, r1: Math.min(window.innerWidth, window.innerHeight) * 0.52, dur: 1500, alpha: 0.65, width: 1.6, color: 'gold' });
+    spawnRing(cx, cy, { r0: 10, r1: Math.min(window.innerWidth, window.innerHeight) * 0.34, dur: 1100, alpha: 0.5, width: 1.1 });
+  }
+  if (!PARAM_CLEAN) setTimeout(() => {
+    if (!state.entered || state.uiHidden) return;
+    toast(IS_COARSE
+      ? '单指拖动旋转星海 · 轻点引爆 · 底部切换形态'
+      : '拖动探索星海 · <b>1—5</b> 切换形态 · <b>H</b> 隐藏界面', 3600);
+  }, 1300);
+}
+
+function updateSoundIcon(on) {
+  const w1 = el.icoSound.querySelector('.wave1');
+  const w2 = el.icoSound.querySelector('.wave2');
+  const mute = el.icoSound.querySelector('.mute-line');
+  if (w1) w1.style.opacity = on ? '1' : '0.15';
+  if (w2) w2.style.opacity = on ? '1' : '0.15';
+  if (mute) mute.style.display = on ? 'none' : '';
+}
+
+if (AUTO) {
+  enterExperience(true);
+  if (PARAM_UI_OFF) { state.uiHidden = true; document.body.classList.add('ui-hidden'); }
+  el.intro.style.display = 'none';
+} else {
+  el.intro.addEventListener('transitionend', () => { /* keep DOM hidden via class */ }, { once: true });
+}
+el.enterBtn.addEventListener('click', () => enterExperience(false));
+
+/* ------------------ UI button logic ------------------ */
+let audioWanted = false;
+el.btnSound.addEventListener('click', async () => {
+  if (!audio.supported()) { toast('当前浏览器不支持 Web Audio'); return; }
+  if (!audio.ready) {
+    const ok = await audio.start();
+    if (!ok) { toast('声场启动失败'); return; }
+    audioWanted = true;
+    el.btnSound.setAttribute('aria-pressed', 'true');
+    updateSoundIcon(true);
+    toast('生成式环境声场已开启');
+    return;
+  }
+  audioWanted = !audio.enabled;
+  audio.setEnabled(audioWanted);
+  el.btnSound.setAttribute('aria-pressed', audioWanted ? 'true' : 'false');
+  updateSoundIcon(audioWanted);
+  toast(audioWanted ? '声场已开启' : '已静音');
+});
+
+el.btnTour.addEventListener('click', () => {
+  state.autoTour = !state.autoTour;
+  el.btnTour.setAttribute('aria-pressed', state.autoTour ? 'true' : 'false');
+  state.tourElapsed = 0;
+  if (state.autoTour) {
+    state.lastDragTime = -10;
+    toast('自动巡演已开启 · 每 9.5 秒切换形态');
+  } else {
+    toast('自动巡演已停止');
+  }
+});
+
+el.btnHide.addEventListener('click', () => toggleUI());
+el.btnFull.addEventListener('click', () => toggleFullscreen());
+
+el.btnSave.addEventListener('click', () => {
+  try {
+    render(state.time);
+    canvas.toBlob((blob) => {
+      if (!blob) { toast('保存失败：无法生成图片'); return; }
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = `AETHERIS_${FORMS[state.current].id}_${Date.now()}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      toast('星图已保存到下载文件夹');
+    }, 'image/png');
+  } catch (e) {
+    toast('保存失败');
+  }
+});
+
+function toggleUI(force) {
+  state.uiHidden = force == null ? !state.uiHidden : force;
+  document.body.classList.toggle('ui-hidden', state.uiHidden);
+  if (state.entered) {
+    if (state.uiHidden) toast('界面已隐藏 · 按 <b>H</b> 恢复', 2000);
+    else toast('界面已恢复', 1400);
+  }
+}
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    const p = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen();
+    if (p && p.catch) p.catch(() => {});
+  } else if (document.exitFullscreen) {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+
+el.dock.addEventListener('click', (e) => {
+  const btn = e.target && typeof e.target.closest === 'function' ? e.target.closest('.dock-btn') : null;
+  if (!btn) return;
+  const idx = parseInt(btn.dataset.form, 10);
+  if (Number.isFinite(idx)) setForm(idx, { toast: true });
+});
+el.dockButtons.forEach(btn => {
+  btn.addEventListener('pointerenter', () => el.cursor.classList.add('is-hover'));
+  btn.addEventListener('pointerleave', () => el.cursor.classList.remove('is-hover'));
+});
+$$('.icon-btn, .enter-btn').forEach(btn => {
+  btn.addEventListener('pointerenter', () => el.cursor.classList.add('is-hover'));
+  btn.addEventListener('pointerleave', () => el.cursor.classList.remove('is-hover'));
+});
+
+/* ------------------ Keyboard ------------------ */
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  const k = e.key.toLowerCase();
+  if (!state.entered) {
+    if (k === 'enter' || k === ' ') { e.preventDefault(); enterExperience(false); }
+    return;
+  }
+  if (k === 'h') { toggleUI(); e.preventDefault(); return; }
+  if (k === 'f') { toggleFullscreen(); e.preventDefault(); return; }
+  if (k === 'm') { el.btnSound.click(); e.preventDefault(); return; }
+  if (k === 't') { el.btnTour.click(); e.preventDefault(); return; }
+  if (k === 'r') { resetCamera(); e.preventDefault(); return; }
+  if (k === 'escape') {
+    if (state.autoTour) { el.btnTour.click(); }
+    return;
+  }
+  if (k >= '1' && k <= '5') {
+    const idx = parseInt(k, 10) - 1;
+    setForm(idx, { toast: true });
+    e.preventDefault(); return;
+  }
+  if (k === ' ' || k === 'arrowright') {
+    setForm(state.current + 1, { toast: true });
+    e.preventDefault(); return;
+  }
+  if (k === 'arrowleft') {
+    setForm(state.current - 1, { toast: true });
+    e.preventDefault(); return;
+  }
+});
+
+/* ------------------ Pointer / camera / bursts ------------------ */
+const closestEl = (t, sel) => !!(t && typeof t.closest === 'function' && t.closest(sel));
+const pointer = { down: false, moved: false, id: null, sx: 0, sy: 0, lx: 0, ly: 0, px: 0, py: 0 };
+const cursorPos = { x: window.innerWidth / 2, y: window.innerHeight / 2, cx: window.innerWidth / 2, cy: window.innerHeight / 2 };
+
+function setCursor(x, y) {
+  cursorPos.x = x; cursorPos.y = y;
+  if (!IS_COARSE) {
+    el.cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+  }
+}
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  setCursor(e.clientX, e.clientY);
+  mouse.x = e.clientX; mouse.y = e.clientY;
+  mouse.nx = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.ny = -((e.clientY / window.innerHeight) * 2 - 1);
+  state.cam.pointerX = mouse.nx * 0.08;
+  state.cam.pointerY = mouse.ny * 0.06;
+  state.cam.pointerMove = 1;
+  state.pointerEnergy = Math.min(1, state.pointerEnergy + 0.25);
+  state.lastInteraction = performance.now();
+  if (pointer.down && pointer.id === e.pointerId) {
+    const dx = e.clientX - pointer.lx, dy = e.clientY - pointer.ly;
+    if (Math.abs(e.clientX - pointer.sx) + Math.abs(e.clientY - pointer.sy) > 5) pointer.moved = true;
+    state.cam.tYaw += dx * 0.0052;
+    state.cam.tPitch = clamp(state.cam.tPitch + dy * 0.0042, -1.15, 1.32);
+    state.cam.vYaw = dx * 0.0052 * 60;
+    state.cam.vPitch = dy * 0.0042 * 60;
+    state.cam.lastDragTime = state.time;
+    pointer.lx = e.clientX; pointer.ly = e.clientY;
+  }
+}, { passive: true });
+
+window.addEventListener('pointerdown', (e) => {
+  if (e.button !== undefined && e.button !== 0) return;
+  // ignore UI clicks for camera/burst
+  if (closestEl(e.target, 'button, a, .dock, .intro, .topbar')) {
+    if (!IS_COARSE) el.cursor.classList.add('is-down');
+    return;
+  }
+  if (!IS_COARSE) el.cursor.classList.add('is-down');
+  pointer.down = true; pointer.moved = false; pointer.id = e.pointerId;
+  pointer.sx = e.clientX; pointer.sy = e.clientY;
+  pointer.lx = e.clientX; pointer.ly = e.clientY;
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  if (IS_COARSE) { setCursor(e.clientX, e.clientY); }
+  state.cam.drag = true;
+  state.lastInteraction = performance.now();
+});
+
+function endPointer(e) {
+  if (!IS_COARSE) el.cursor.classList.remove('is-down');
+  if (e && pointer.id !== e.pointerId) return;
+  pointer.down = false; state.cam.drag = false;
+  if (e && !pointer.moved && state.entered) {
+    triggerBurst(e.clientX, e.clientY);
+  }
+  try { if (e) canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+  pointer.id = null;
+}
+window.addEventListener('pointerup', endPointer, { passive: true });
+window.addEventListener('pointercancel', endPointer, { passive: true });
+window.addEventListener('pointerleave', () => { el.cursor.style.opacity = '0'; });
+window.addEventListener('pointerenter', () => { el.cursor.style.opacity = '1'; });
+
+window.addEventListener('wheel', (e) => {
+  if (closestEl(e.target, '.dock, .intro, .topbar')) return;
+  state.zoomT = clamp(state.zoomT + e.deltaY * 0.00045, 0.62, 1.6);
+  state.cam.tDist = clamp(fitDistance(state.current, aspect) * state.zoomT, 3.2, 32);
+  state.cam.lastDragTime = state.time;
+  state.lastInteraction = performance.now();
+}, { passive: true });
+
+window.addEventListener('dblclick', (e) => {
+  if (closestEl(e.target, 'button, .dock, .intro, .topbar')) return;
+  resetCamera();
+});
+function resetCamera() {
+  const cam = FORMS[state.current].cam;
+  state.cam.tYaw = cam.yaw; state.cam.tPitch = cam.pitch;
+  state.zoomT = 1;
+  state.cam.tDist = fitDistance(state.current, aspect);
+  state.lastDragTime = state.time;
+  toast('视角已复位', 1200);
+}
+
+function triggerBurst(clientX, clientY) {
+  if (!state.entered) return;
+  const ndcX = (clientX / window.innerWidth) * 2 - 1;
+  const ndcY = -((clientY / window.innerHeight) * 2 - 1);
+  state.burst.x = ndcX; state.burst.y = ndcY;
+  state.burst.progress = 0;
+  state.burst.amp = 1.0;
+  state.burst.flash = 1.0;
+  state.pulse = Math.max(state.pulse, 0.85);
+  const accent = hexToRgbCsv(FORMS[state.current].accent);
+  spawnRing(clientX, clientY, { r0: 4, r1: 170, dur: 900, alpha: 0.72, width: 1.5 });
+  spawnRing(clientX, clientY, { r0: 2, r1: 92, dur: 640, alpha: 0.5, width: 1.0, color: 'gold' });
+  spawnSparks(clientX, clientY, 26, accent);
+  audio.burst();
+  state.lastInteraction = performance.now();
+}
+
+window.addEventListener('contextmenu', (e) => {
+  if (closestEl(e.target, 'button, a')) return;
+  e.preventDefault();
+});
+
+/* ------------------ Render ------------------ */
+const matProj = new Float32Array(16);
+const matMV = new Float32Array(16);
+const fullscreenVao = gl.createVertexArray();
+const tmpWeights = new Float32Array(5);
+const accentVec = new Float32Array(3);
+const accent2Vec = new Float32Array(3);
+
+function drawFullscreen(program, target, w, h) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
+  gl.viewport(0, 0, w, h);
+  gl.disable(gl.BLEND);
+  gl.useProgram(program);
+}
+
+function render(time) {
+  const cam = state.cam;
+  mat4Perspective(matProj, CAM_FOV, aspect, 0.1, 60);
+  mat4ModelView(matMV, cam.yaw + cam.pointerX, cam.pitch + cam.pointerY, cam.dist);
+  const accent = hexToRgb(FORMS[state.current].accent);
+  const accent2 = hexToRgb(FORMS[state.current].accent2);
+  accentVec.set(accent); accent2Vec.set(accent2);
+
+  // ---- 1. particles into HDR scene FBO ----
+  gl.bindFramebuffer(gl.FRAMEBUFFER, targets.scene.fbo);
+  gl.viewport(0, 0, W, H);
+  gl.disable(gl.DEPTH_TEST);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE);
+  gl.useProgram(progParticle);
+  gl.uniform1f(U.particle.uTime, time);
+  gl.uniform1fv(U.particle['uWeights[0]'], state.weights);
+  gl.uniform3fv(U.particle['uPalette[0]'], paletteFlat);
+  gl.uniformMatrix4fv(U.particle.uModelView, false, matMV);
+  gl.uniformMatrix4fv(U.particle.uProjection, false, matProj);
+  gl.uniform2f(U.particle.uResolution, W, H);
+  gl.uniform1f(U.particle.uDist, cam.dist);
+  // portrait screens carry the editorial header on top, so the artwork is lowered slightly
+  const shiftPortrait = FORMS[state.current].shiftPortrait == null ? -0.115 : FORMS[state.current].shiftPortrait;
+  const portraitShift = aspect < 1.0 ? shiftPortrait * clamp((1.0 - aspect) / 0.5, 0, 1) : 0;
+  gl.uniform2f(U.particle.uMouse, mouse.inside ? mouse.nx : 0, (mouse.inside ? mouse.ny : 0) - portraitShift);
+  gl.uniform1f(U.particle.uPointerEnergy, state.pointerEnergy);
+  gl.uniform4f(U.particle.uBurst, state.burst.x, state.burst.y - portraitShift, state.burst.progress, state.burst.amp);
+  gl.uniform1f(U.particle.uPulse, state.pulse);
+  gl.uniform1f(U.particle.uMorph, morphAmount);
+  gl.uniform1f(U.particle.uDim, state.entered ? 1.0 : 0.92);
+  gl.uniform1f(U.particle.uOffsetY, portraitShift);
+  // point scale calibrated for 900px reference
+  const pointScale = (H / 900.0) * 2.25;
+  gl.uniform1f(U.particle.uPointScale, pointScale);
+  gl.bindVertexArray(vao);
+  gl.drawArrays(gl.POINTS, 0, N);
+  gl.bindVertexArray(null);
+  gl.disable(gl.BLEND);
+
+  // ---- 2. bright extraction -> half res ----
+  gl.useProgram(progBright);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets.scene.tex);
+  gl.uniform1i(U.bright.uTex, 0);
+  gl.uniform1f(U.bright.uThreshold, 0.10);
+  drawFullscreen(progBright, targets.a0, targets.a0.w, targets.a0.h);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+  // ---- 3. blur chain half-res (2 iterations) ----
+  gl.useProgram(progBlur);
+  gl.uniform1i(U.blur.uTex, 0);
+  const passBlur = (srcT, dstT, dx, dy) => {
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, srcT.tex);
+    gl.uniform2f(U.blur.uStep, dx / srcT.w, dy / srcT.h);
+    drawFullscreen(progBlur, dstT, dstT.w, dstT.h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  for (let i = 0; i < 2; i++) {
+    passBlur(targets.a0, targets.a1, 1.0 + i * 0.65, 0);
+    passBlur(targets.a1, targets.a0, 0, 1.0 + i * 0.65);
+  }
+
+  // ---- 4. quarter-res bloom ----
+  // copy bright a0 down to b0 via blur pass with step 0 (box-ish)
+  passBlur(targets.a0, targets.b0, 0, 0);
+  for (let i = 0; i < 3; i++) {
+    passBlur(targets.b0, targets.b1, 1.15 + i * 0.6, 0);
+    passBlur(targets.b1, targets.b0, 0, 1.15 + i * 0.6);
+  }
+
+  // ---- 5. composite ----
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, W, H);
+  gl.useProgram(progComposite);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets.scene.tex);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, targets.a0.tex);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, targets.b0.tex);
+  gl.uniform1i(U.composite.uScene, 0);
+  gl.uniform1i(U.composite.uBloomA, 1);
+  gl.uniform1i(U.composite.uBloomB, 2);
+  gl.uniform2f(U.composite.uResolution, W, H);
+  gl.uniform1f(U.composite.uTime, time);
+  gl.uniform3fv(U.composite.uAccent, accentVec);
+  gl.uniform3fv(U.composite.uAccent2, accent2Vec);
+  gl.uniform1f(U.composite.uPulse, state.pulse);
+  gl.uniform1f(U.composite.uDim, state.entered ? 1.0 : 0.95);
+  gl.uniform1f(U.composite.uBurstFlash, state.burst.flash);
+  gl.bindVertexArray(fullscreenVao);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindVertexArray(null);
+  gl.activeTexture(gl.TEXTURE0);
+}
+
+/* ------------------ Main loop ------------------ */
+let lastNow = performance.now();
+let morphAmount = 0;
+let startedAt = performance.now();
+let firstFrame = true;
+let lowFpsTime = 0, highFpsTime = 0, qualityNoticeShown = false;
+
+function stepAdaptiveQuality(dt) {
+  if (PARAM_QUALITY_HIGH) return;
+  if (state.fps < 32) { lowFpsTime += dt; highFpsTime = 0; }
+  else if (state.fps > 56) { highFpsTime += dt; lowFpsTime = 0; }
+  else { lowFpsTime = Math.max(0, lowFpsTime - dt * 0.6); highFpsTime = 0; }
+  if (lowFpsTime > 3.0 && renderScale > 0.56) {
+    renderScale = Math.max(0.56, renderScale - 0.16);
+    lowFpsTime = 0; highFpsTime = 0;
+    resize();
+    if (!qualityNoticeShown && state.entered && !AUTO) {
+      qualityNoticeShown = true;
+      toast('已启用自适应画质 · 保持丝滑帧率', 2400);
+    }
+  } else if (highFpsTime > 20 && renderScale < 1 && !IS_SMALL) {
+    renderScale = Math.min(1, renderScale + 0.12);
+    lowFpsTime = 0; highFpsTime = 0;
+    resize();
+  }
+}
+
+function updateCameraAndPointer(dt) {
+  const cam = state.cam;
+  // drag inertia
+  if (!pointer.down) {
+    if (Math.abs(cam.vYaw) > 0.0002 || Math.abs(cam.vPitch) > 0.0002) {
+      cam.tYaw += cam.vYaw * dt;
+      cam.tPitch = clamp(cam.tPitch + cam.vPitch * dt, -1.15, 1.32);
+      const damp = Math.pow(0.02, dt);
+      cam.vYaw *= damp; cam.vPitch *= damp;
+    }
+  }
+  // auto rotation when idle / tour
+  const idleFor = performance.now() - state.lastInteraction;
+  const allowAuto = !cam.drag && idleFor > 1200 && state.entered;
+  if (allowAuto) {
+    const speed = state.autoTour ? 0.11 : 0.045;
+    cam.tYaw += dt * speed * (state.current === 4 ? 0.55 : 1.0);
+  }
+
+  // auto tour
+  if (state.autoTour && state.entered) {
+    state.tourElapsed += dt;
+    if (state.tourElapsed >= state.tourInterval) {
+      state.tourElapsed = 0;
+      setForm(state.current + 1, { animate: true, ring: true, camera: true });
+    }
+  }
+
+  // smooth camera
+  const k = 1 - Math.exp(-dt * 3.2);
+  cam.yaw += (cam.tYaw - cam.yaw) * k;
+  cam.pitch += (cam.tPitch - cam.pitch) * k;
+  cam.dist += (cam.tDist - cam.dist) * k;
+  cam.pointerX += (cam.pointerX * 0 - cam.pointerX) * (1 - Math.exp(-dt * 1.8));
+  cam.pointerY += (cam.pointerY * 0 - cam.pointerY) * (1 - Math.exp(-dt * 1.8));
+  cam.pointerX += 0; // pointer parallax handled via target below
+  // actual pointer parallax targets
+  const targetPX = mouse.inside ? mouse.nx * 0.075 : 0;
+  const targetPY = mouse.inside ? mouse.ny * 0.055 : 0;
+  cam.pointerX += (targetPX - cam.pointerX) * Math.min(1, dt * 2.2);
+  cam.pointerY += (targetPY - cam.pointerY) * Math.min(1, dt * 2.2);
+
+  // pointer energy decay
+  state.pointerEnergy *= Math.pow(0.25, dt);
+  if (state.pointerEnergy < 0.001) state.pointerEnergy = 0;
+
+  // morph weights
+  const wk = 1 - Math.exp(-dt * 2.35);
+  let remain = 0;
+  for (let i = 0; i < FORMS.length; i++) {
+    state.weights[i] += (state.targetWeights[i] - state.weights[i]) * wk;
+    remain += Math.abs(state.targetWeights[i] - state.weights[i]);
+  }
+  // normalize tiny drift
+  let sum = 0;
+  for (let i = 0; i < FORMS.length; i++) sum += state.weights[i];
+  if (sum > 0) for (let i = 0; i < FORMS.length; i++) state.weights[i] /= sum;
+  morphAmount += (clamp(remain * 1.28, 0, 1) - morphAmount) * Math.min(1, dt * (remain > morphAmount ? 9 : 4.5));
+
+  // bursts
+  if (state.burst.progress < 1) {
+    state.burst.progress = Math.min(1, state.burst.progress + dt / 1.05);
+  }
+  state.burst.flash *= Math.pow(0.015, dt);
+  if (state.burst.flash < 0.001) state.burst.flash = 0;
+
+  // pulse decay
+  state.pulse *= Math.pow(0.12, dt);
+  if (state.pulse < 0.001) state.pulse = 0;
+  // gentle visual heartbeat even without audio
+  state.autoBeat += dt;
+  const beatPeriod = state.autoTour ? 2.9 : 4.6;
+  if (state.entered && state.autoBeat > beatPeriod) {
+    state.autoBeat = 0;
+    if (!audio.enabled) state.pulse = Math.max(state.pulse, 0.42);
+  }
+}
+
+function updateHud(dt, now) {
+  state.fpsAccum += dt; state.fpsFrames++;
+  if (now - state.lastHudUpdate > 420) {
+    const fps = state.fpsFrames / Math.max(0.001, state.fpsAccum);
+    state.fps = state.fps ? state.fps * 0.55 + fps * 0.45 : fps;
+    state.fpsAccum = 0; state.fpsFrames = 0; state.lastHudUpdate = now;
+    el.statFps.textContent = `${Math.round(clamp(state.fps, 1, 144))} FPS`;
+    el.statMorph.textContent = morphAmount > 0.04 ? 'MORPHING' : 'STABLE';
+    const audioE = audio.energy || 0;
+    el.energyFill.style.width = `${Math.round(clamp(24 + state.pulse * 32 + audioE * 42, 8, 100))}%`;
+  }
+  // eq bars
+  if (el.eq && el.eq.offsetParent !== null) {
+    const accent = hexToRgbCsv(FORMS[state.current].accent);
+    if (audio.ready && audio.enabled) {
+      const f = audio.freq;
+      const bins = 16, usable = 96;
+      for (let i = 0; i < bins; i++) {
+        const idx = Math.min(f.length - 1, Math.floor(Math.pow(i / (bins - 1), 1.6) * usable));
+        const val = f[idx] / 255;
+        const target = clamp(0.12 + val * 1.25 + state.pulse * 0.28, 0.08, 1);
+        const cur = parseFloat(eqBars[i].dataset.v || '0.15');
+        const nv = cur + (target - cur) * Math.min(1, dt * 9);
+        eqBars[i].dataset.v = nv.toFixed(3);
+        eqBars[i].style.transform = `scaleY(${nv.toFixed(3)})`;
+      }
+    } else {
+      for (let i = 0; i < 16; i++) {
+        const target = 0.12 + 0.12 * Math.sin(state.time * 1.8 + i * 0.7) + state.pulse * 0.26 * Math.exp(-Math.pow((i - 7.5) / 5, 2));
+        const cur = parseFloat(eqBars[i].dataset.v || '0.15');
+        const nv = cur + (target - cur) * Math.min(1, dt * 7);
+        eqBars[i].dataset.v = nv.toFixed(3);
+        eqBars[i].style.transform = `scaleY(${clamp(nv, 0.06, 1).toFixed(3)})`;
+      }
+    }
+  }
+}
+
+function frame(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
+  lastNow = now;
+  state.time = (now - startedAt) / 1000;
+
+  updateCameraAndPointer(dt);
+  audio.readEnergy(dt);
+  updateHud(dt, now);
+  stepAdaptiveQuality(dt);
+
+  render(state.time);
+
+  // 2D overlay
+  updateFx(dt, hexToRgbCsv(FORMS[state.current].accent));
+
+  requestAnimationFrame(frame);
+}
+
+/* ------------------ Initial state ------------------ */
+applyTheme(state.current);
+updateSoundIcon(false);
+updateHero(state.current, false);
+const fitD = fitDistance(state.current, aspect);
+state.cam.yaw = FORMS[state.current].cam.yaw;
+state.cam.pitch = FORMS[state.current].cam.pitch;
+state.cam.dist = fitD;
+state.cam.tDist = fitD;
+state.weights = [0, 0, 0, 0, 0];
+state.weights[state.current] = 1;
+state.targetWeights = state.weights.slice();
+el.dockButtons.forEach((b, i) => {
+  b.classList.toggle('is-active', i === state.current);
+  b.setAttribute('aria-current', i === state.current ? 'true' : 'false');
+});
+el.statParticles.textContent = N.toLocaleString('en-US');
+updateSoundIcon(false);
+
+if (AUTO) {
+  el.intro.style.display = 'none';
+  state.entered = true;
+} else {
+  // subtle idle hook: cursor starts center
+  setCursor(window.innerWidth / 2, window.innerHeight / 2);
+  window.addEventListener('pointerenter', () => { if (!IS_COARSE) el.cursor.style.opacity = '1'; });
+}
+
+// expose a tiny inspection surface for debugging / automated checks
+window.__AETHERIS__ = {
+  state, forms: FORMS, audio,
+  setForm,
+  get gl() { return gl; },
+  get renderer() { return gl ? gl.getParameter(gl.RENDERER) : null; }
+};
+
+requestAnimationFrame((t) => { startedAt = t; lastNow = t; requestAnimationFrame(frame); });
+
+/* context loss */
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  console.warn('WebGL context lost');
+}, false);
+canvas.addEventListener('webglcontextrestored', () => {
+  location.reload();
+}, false);
+
+})();
+</script>
+</body>
+</html>
